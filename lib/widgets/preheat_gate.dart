@@ -6,6 +6,8 @@ import 'package:app_icons/app_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../l10n/s.dart';
 import '../pages/about_page.dart';
+import '../pages/login_page.dart';
+import '../services/preloaded_data_service.dart';
 import '../pages/network_settings_page/network_settings_page.dart';
 import '../services/browser_trust_coordinator.dart';
 import '../services/discourse/discourse_service.dart';
@@ -21,15 +23,35 @@ import 'preheat_logo.dart';
 class PreheatGate extends StatefulWidget {
   final Widget child;
 
-  const PreheatGate({super.key, required this.child});
+  final Future<void> Function() preload;
+  final WidgetBuilder loginPageBuilder;
+
+  const PreheatGate({
+    super.key,
+    required this.child,
+    this.preload = _prepareHome,
+    this.loginPageBuilder = _loginPage,
+  });
+
+  static Widget _loginPage(BuildContext context) => const LoginPage();
+
+  static Future<void> _prepareHome() async {
+    await BrowserTrustCoordinator.instance.ensurePreloaded(
+      reason: 'preheat_gate',
+    );
+    DiscourseService().getEnabledReactions();
+    EmojiHandler().init();
+  }
 
   @override
   State<PreheatGate> createState() => _PreheatGateState();
 }
 
 class _PreheatGateState extends State<PreheatGate> {
-  late Future<bool> _loadFuture;
-  Object? _error;
+  late Future<void> _loadFuture;
+  bool _skipped = false;
+  bool _autoOpenedLogin = false;
+  bool _loginOpen = false;
 
   @override
   void initState() {
@@ -38,26 +60,21 @@ class _PreheatGateState extends State<PreheatGate> {
     _loadFuture = Future.microtask(() => _preload());
   }
 
-  Future<bool> _preload() async {
+  Future<void> _preload() async {
+    if (MigrationService.requiresRelogin && mounted) await _showReloginDialog();
+    await widget.preload();
+  }
+
+  Future<void> _openLogin() async {
+    if (_loginOpen || !mounted) return;
+    _loginOpen = true;
     try {
-      // 迁移已在 main() 中执行完毕，这里展示提示
-      if (MigrationService.requiresRelogin && mounted) {
-        await _showReloginDialog();
-      }
-
-      await BrowserTrustCoordinator.instance.ensurePreloaded(
-        reason: 'preheat_gate',
-      );
-
-      DiscourseService().getEnabledReactions();
-      EmojiHandler().init();
-
-      _error = null;
-      return true;
-    } catch (e) {
-      debugPrint('[PreheatGate] Preload failed: $e');
-      _error = e;
-      return false;
+      final ok = await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute(builder: widget.loginPageBuilder));
+      if (mounted && ok == true) _retry();
+    } finally {
+      _loginOpen = false;
     }
   }
 
@@ -83,20 +100,19 @@ class _PreheatGateState extends State<PreheatGate> {
 
   void _retry() {
     setState(() {
-      _loadFuture = _preload();
+      _skipped = false;
+      // 缓存或认证状态可能在下一帧 FutureBuilder 订阅前就已返回错误。
+      _loadFuture = _preload()..ignore();
     });
   }
 
   void _skip() {
-    setState(() {
-      _error ??= TimeoutException(S.current.preheat_userSkipped);
-      _loadFuture = Future.value(false);
-    });
+    setState(() => _skipped = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
+    return FutureBuilder<void>(
       future: _loadFuture,
       builder: (context, snapshot) {
         // 无论加载状态如何，都设置 context
@@ -104,12 +120,37 @@ class _PreheatGateState extends State<PreheatGate> {
         BrowserTrustCoordinator.instance.setNavigatorContext(context);
 
         Widget currentWidget;
-        if (snapshot.connectionState != ConnectionState.done) {
+        if (!_skipped && snapshot.connectionState != ConnectionState.done) {
           currentWidget = _PreheatLoading(
             key: const ValueKey('loading'),
             onSkip: _skip,
           );
-        } else if (snapshot.data == true) {
+        } else if (!_skipped && snapshot.error is PreloadLoginRequired) {
+          if (!_autoOpenedLogin) {
+            _autoOpenedLogin = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+                _openLogin();
+              }
+            });
+          }
+          currentWidget = Scaffold(
+            key: const ValueKey('login-required'),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('水源社区需要交我办 / jAccount 登录'),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _openLogin,
+                    child: Text(context.l10n.common_login),
+                  ),
+                ],
+              ),
+            ),
+          );
+        } else if (!_skipped && !snapshot.hasError) {
           currentWidget = KeyedSubtree(
             key: const ValueKey('content'),
             child: widget.child,
@@ -117,7 +158,9 @@ class _PreheatGateState extends State<PreheatGate> {
         } else {
           currentWidget = _PreheatFailed(
             key: const ValueKey('error'),
-            error: _error,
+            error: _skipped
+                ? TimeoutException(S.current.preheat_userSkipped)
+                : snapshot.error,
             onRetry: _retry,
           );
         }

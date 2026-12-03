@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../constants.dart';
+import '../config/site_config.dart';
 import '../utils/frame_jank_monitor.dart';
 import 'app_logger.dart';
 import 'cf_challenge_logger.dart';
@@ -279,6 +280,8 @@ class BrowserTrustCoordinator {
         _log('native preload success reason=$reason');
         _startBrowserTrustAfterNativePreload(reason: reason);
         return;
+      } on PreloadLoginRequired {
+        rethrow;
       } catch (e) {
         _log(
           'trusted native preload failed, switching to startup WebView: $e',
@@ -586,6 +589,14 @@ class BrowserTrustCoordinator {
       if (cancellation.isCancelled) return false;
       await _waitForLoad(loadCompleter, cancellation: cancellation);
       if (cancellation.isCancelled) return false;
+      final page = await c.getUrl();
+      // 无界面浏览器自己的登录态不能代替原生会话，回退到首页请求确认。
+      if (page == null || !SiteConfig.isLoginReturnUri(page)) return false;
+      try {
+        checkPreloadPage(page);
+      } on PreloadLoginRequired {
+        return false;
+      }
       _log('startup WebView home loaded, syncing cookies reason=$reason');
       await _syncCookiesFromController(c);
       if (cancellation.isCancelled) return false;
@@ -700,8 +711,10 @@ class BrowserTrustCoordinator {
   Future<void> _syncCookiesFromController(
     InAppWebViewController controller,
   ) async {
+    final uri = await controller.getUrl();
+    if (uri == null || !SiteConfig.isLoginReturnUri(uri)) return;
     await BoundarySyncService.instance.syncFromWebView(
-      currentUrl: AppConstants.baseUrl,
+      currentUrl: uri.toString(),
       controller: controller,
       cookieNames: null,
       allowLowConfidenceSessionCookies: true,

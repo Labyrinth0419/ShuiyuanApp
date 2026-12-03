@@ -1,15 +1,34 @@
 import 'dart:convert';
 import 'dart:async';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:flutter/material.dart';
 import '../constants.dart';
+import '../config/site_config.dart';
 import '../models/topic.dart';
 import '../models/category.dart';
 import 'network/discourse_dio.dart';
 import 'network/cookie/csrf_token_service.dart';
 import 'cf_challenge_service.dart';
 import 'cf_clearance_refresh_service.dart';
+
+/// 首页请求实际落在认证页面，并不等于已确认本地会话过期。
+class PreloadLoginRequired implements Exception {
+  const PreloadLoginRequired();
+}
+
+/// 拒绝在非论坛文档上提取 CSRF、站点设置和用户信息。
+void checkPreloadPage(Uri uri) {
+  if (uri.scheme == 'https' && uri.port == 443 && uri.userInfo.isEmpty &&
+      (uri.host == 'jaccount.sjtu.edu.cn' ||
+       (SiteConfig.isLoginReturnUri(uri) &&
+        const {'/login', '/auth/jaccount'}.contains(uri.path)))) {
+    throw const PreloadLoginRequired();
+  }
+  if (!SiteConfig.isLoginReturnUri(uri)) {
+    throw const FormatException('首页请求未返回水源页面');
+  }
+}
 
 /// 预加载数据服务
 /// 从首页 HTML 中提取 Discourse 预加载数据，避免额外 API 请求。
@@ -57,6 +76,9 @@ class PreloadedDataService {
           'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
         },
       );
+
+  @visibleForTesting
+  PreloadedDataService.withClient(this._dio);
 
   /// 是否已加载数据
   bool get isLoaded => _loaded;
@@ -547,6 +569,7 @@ class PreloadedDataService {
         ),
       );
 
+      checkPreloadPage(response.requestOptions.uri.resolveUri(response.realUri));
       final html = response.data as String;
       final parsed = await _parsePreloadedDataFromHtml(html);
       if (!parsed) {
