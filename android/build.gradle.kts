@@ -18,15 +18,30 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 
-    // 在 Kotlin DSL 生成访问器之前，为已移除 KGP 的插件启用内置 Kotlin。
+    if (name in setOf("irondash_engine_context", "super_native_extensions")) {
+        apply(from = rootProject.file("cargokit-gradle9.gradle"))
+    }
+
+    // Flutter 3.44 会给库模块补上旧 KGP，与内置 Kotlin 不能同时应用。
     if (project.name in setOf(
         "image_picker_android",
         "record_android",
         "screen_brightness_android",
+        "shared_preferences_android",
+        "url_launcher_android",
+        "video_player_android",
     )) {
         pluginManager.withPlugin("com.android.library") {
-            pluginManager.apply("com.android.built-in-kotlin")
+            pluginManager.apply("org.jetbrains.kotlin.android")
         }
+    }
+
+    // 旧插件固定了 SDK 31，但当前 AndroidX 元数据要求更高版本。只提高编译 SDK，不更改 minSdk。
+    pluginManager.withPlugin("com.android.library") {
+        extensions.getByType<com.android.build.api.variant.LibraryAndroidComponentsExtension>()
+            .finalizeDsl { dsl ->
+                dsl.compileSdk?.let { if (it < 36) dsl.compileSdk = 36 }
+            }
     }
 
     // 统一 Java/Kotlin 编译目标为 17，避免第三方插件默认目标不同。

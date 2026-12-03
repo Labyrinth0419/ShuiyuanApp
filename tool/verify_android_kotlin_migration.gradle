@@ -2,20 +2,21 @@
 gradle.beforeProject { app ->
     if (app.path == ':app') {
         app.tasks.register('verifyShuiyuanKotlinMigration') {
-            dependsOn(':image_picker_android:preBuild', ':record_android:preBuild', ':screen_brightness_android:preBuild')
+            dependsOn(':image_picker_android:preBuild', ':record_android:preBuild', ':screen_brightness_android:preBuild', ':shared_preferences_android:preBuild', ':url_launcher_android:preBuild', ':video_player_android:preBuild')
             doLast {
                 assert app.gradle.gradleVersion == '9.6.0'
                 def androidPlugin = app.plugins.getPlugin('com.android.application')
                 def versionClass = Class.forName('com.android.Version', true, androidPlugin.class.classLoader)
                 assert versionClass.getField('ANDROID_GRADLE_PLUGIN_VERSION').get(null) == '9.4.1'
-                ['app', 'image_picker_android', 'record_android', 'screen_brightness_android'].each { name ->
+                ['app', 'image_picker_android', 'record_android', 'screen_brightness_android', 'shared_preferences_android', 'url_launcher_android', 'video_player_android'].each { name ->
                     def module = app.rootProject.project(":${name}")
-                    assert module.plugins.hasPlugin('com.android.built-in-kotlin') : "${name}: 未启用内置 Kotlin"
-                    assert !module.plugins.hasPlugin('org.jetbrains.kotlin.android') : "${name}: 内置 Kotlin 与旧 KGP 冲突"
+                    def builtin = module.plugins.hasPlugin('com.android.built-in-kotlin')
+                    def legacy = module.plugins.hasPlugin('org.jetbrains.kotlin.android')
+                    assert builtin == (name == 'app') && legacy != builtin : "${name}: Kotlin 实现与模块不符"
                     assert module.extensions.findByName('kotlin') != null : "${name}: 缺少 Kotlin 扩展"
                     def compile = module.tasks.named('compileReleaseKotlin').get()
                     assert compile.compilerOptions.jvmTarget.get().name() == 'JVM_17' : "${name}: JVM 目标不是 17"
-                    println("验证通过：${name} 使用内置 Kotlin，JVM 目标为 17")
+                    println("验证通过：${name} 仅使用一种 Kotlin 实现，JVM 目标为 17")
                 }
             }
         }

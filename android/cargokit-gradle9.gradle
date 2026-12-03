@@ -1,0 +1,10 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+// 两个剪贴板依赖内置旧版 CargoKit，仍通过 project.exec { ... } 启动 Rust 构建。
+abstract class CargoKitExecBridge {
+    @Inject abstract ExecOperations getExecOperations()
+}
+
+def operations = objects.newInstance(CargoKitExecBridge).execOperations
+ext.exec = { Closure configure -> operations.exec { spec -> spec.with(configure) } }

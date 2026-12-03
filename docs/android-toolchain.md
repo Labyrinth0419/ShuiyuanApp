@@ -17,10 +17,7 @@ android.builtInKotlin=false
 android.newDsl=false
 ```
 
-`android.builtInKotlin=false` 只关闭自动为所有模块启用内置 Kotlin，不代表应用仍使用旧 KGP。以下模块显式应用 `com.android.built-in-kotlin`：
-
-- `app`：在模块的 `plugins` 中声明。
-- `image_picker_android`、`record_android`、`screen_brightness_android`：通过根构建脚本的 Android library 插件回调应用，保证 Kotlin DSL 访问器生成前已有 Kotlin 扩展。
+`android.builtInKotlin=false` 只关闭自动为所有模块启用内置 Kotlin，不代表应用仍使用旧 KGP。应用模块显式启用 `com.android.built-in-kotlin`。库模块使用旧 KGP：Flutter 3.44.8 本身会为部分库补用它，根构建脚本不能再叠加内置 Kotlin。含 `kotlin {}` DSL 的库在库插件应用时获得相同的 KGP，供 Gradle 生成访问器。
 
 其他尚未迁移的插件保留原来的 Kotlin Gradle Plugin（KGP）。因此 `settings.gradle.kts` 暂时保留 KGP 声明；不修改全局 Pub 缓存，不升级无关 Pub 依赖。
 
@@ -43,9 +40,11 @@ try {
 }
 ```
 
-该检查断言实际加载的 Gradle／AGP 版本、四个模块的内置 Kotlin 插件、没有与旧 KGP 同时应用，以及 release Kotlin 编译任务的 JVM 17 目标。它不编译完整 APK，也不代表所有旧插件和设备运行验证已通过。第一次下载工具链依赖时可去掉 `--offline`。
+该检查断言实际加载的 Gradle／AGP 版本、应用使用内置 Kotlin、受影响的库仅使用旧 KGP，以及 release Kotlin 编译任务的 JVM 17 目标。它不编译完整 APK，也不代表所有旧插件和设备运行验证已通过。第一次下载工具链依赖时可去掉 `--offline`。
 
 Windows C／D 跨盘环境下，Gradle 9.6 的插件 `tasks` 报告曾出现 `'other' has different root`。定向检查不依赖任务报告；这个限制与之前的 Kotlin DSL 未解析错误不同。
+
+两个剪贴板依赖仍使用依赖包自带的旧版 CargoKit，项目使用 Gradle 9 的 `ExecOperations` 执行其构建命令。库的编译 SDK 下限与 Flutter 3.44.8（36）对齐；不提高应用的最低系统版本。
 
 ## 手动构建
 
@@ -55,7 +54,7 @@ Windows C／D 跨盘环境下，Gradle 9.6 的插件 `tasks` 报告曾出现 `'o
 flutter build apk --release --target-platform=android-arm64 --no-pub
 ```
 
-首次使用新工具链仍需下载依赖。APK 预期路径为 `build\app\outputs\flutter-apk\app-release.apk`。本次迁移验证不包含完整 APK 构建或 ADB 安装。
+首次使用新工具链仍需下载依赖。APK 预期路径为 `build\app\outputs\flutter-apk\app-release.apk`。本机已用 `flutter build apk --debug --target-platform=android-arm64 --no-pub` 构建完整调试 APK，且通过七个模块的 Kotlin 配置检查，未执行 ADB 安装。
 
 ## 官方依据
 
