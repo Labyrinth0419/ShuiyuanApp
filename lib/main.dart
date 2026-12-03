@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:catcher_2/catcher_2.dart';
 import 'package:chinese_font_library/chinese_font_library.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart';
@@ -22,7 +21,6 @@ import 'widgets/ai/builtin_presets_factory.dart';
 import 'providers/message_bus_providers.dart';
 import 'providers/chat/chat_notification_alert_provider.dart';
 import 'services/auth_issue_notice_service.dart';
-import 'services/crash_context_reporter.dart';
 import 'providers/app_state_refresher.dart';
 import 'services/highlighter_service.dart';
 import 'widgets/common/notification_icon_button.dart';
@@ -55,8 +53,6 @@ import 'services/windows_protocol_registrar_stub.dart'
 import 'services/background/background_notification_service.dart';
 import 'services/message_bus_service.dart';
 import 'services/connectivity_service.dart';
-import 'services/log/json_file_handler.dart';
-import 'services/log/filtered_catcher_logger.dart';
 import 'services/log/log_writer.dart';
 import 'services/download_service.dart';
 import 'services/migration_service.dart';
@@ -66,7 +62,6 @@ import 'services/navigation/keyboard_focus_guard.dart';
 import 'services/window_state_service.dart';
 import 'services/webview_settings.dart';
 import 'services/windows_webview_environment_service.dart';
-import 'services/user_presence_service.dart';
 import 'models/user.dart';
 import 'constants.dart';
 import 'providers/connectivity_provider.dart';
@@ -332,18 +327,9 @@ Future<void> main() async {
   await MigrationService.runAll(prefs);
 
   // 阶段 2：依赖 prefs 的步骤并行
-  final crashlyticsEnabled = prefs.getBool('pref_crashlytics') ?? true;
   final developerMode = prefs.getBool('developer_mode') ?? false;
   // 开发者模式下 debug 级日志落盘（高频追踪信息）
   AppLogger.setVerbose(developerMode);
-  await Future.wait([
-    if (Platform.isAndroid)
-      MethodChannel(
-        'com.github.labyrinth0419.shuiyuanapp/crashlytics',
-      ).invokeMethod('setCrashlyticsEnabled', {'enabled': crashlyticsEnabled}),
-  ]);
-  // 跟随同一开关:关闭时导航上下文也不再上报
-  CrashContextReporter.setEnabled(Platform.isAndroid && crashlyticsEnabled);
   await ErudaSettingsService.instance.initialize(prefs);
   if (Platform.isWindows) await WindowsWebViewEnvironmentService.instance.initialize();
 
@@ -431,36 +417,6 @@ Future<void> main() async {
     await LocaleSettings.useDeviceLocale();
   }
 
-  // 过滤 Flutter 框架已知 bug（https://github.com/flutter/flutter/issues/115787）
-  // SelectionArea + CustomScrollView 拖选时触发的断言错误，仅 debug 模式出现
-  bool filterKnownFrameworkBugs(Report report) {
-    final error = report.error;
-    if (error is AssertionError &&
-        error.message?.toString().contains(
-              'Drag target size is larger than scrollable size',
-            ) ==
-            true) {
-      return false;
-    }
-    return true;
-  }
-
-  // 配置 Catcher2 全局异常捕获
-  final debugConfig = Catcher2Options(
-    SilentReportMode(),
-    [ConsoleHandler(), JsonFileHandler()],
-    handlerTimeout: 10000,
-    filterFunction: filterKnownFrameworkBugs,
-    logger: FilteredCatcherLogger(),
-  );
-  final releaseConfig = Catcher2Options(
-    SilentReportMode(),
-    [JsonFileHandler()],
-    handlerTimeout: 10000,
-    filterFunction: filterKnownFrameworkBugs,
-    logger: FilteredCatcherLogger(),
-  );
-
   // 把 ai_model_manager 包内的诊断日志桥接到主应用 AppLogger,
   // 让 release 模式下也能写到日志文件供反馈用户提交排查。
   AiPackageLogger.handler = (level, tag, message) {
@@ -474,9 +430,8 @@ Future<void> main() async {
     }
   };
 
-  Catcher2(
-    navigatorKey: navigatorKey,
-    rootWidget: ProviderScope(
+  runApp(
+    ProviderScope(
       // 禁用 Riverpod 3 默认的自动重试机制
       // 默认会对所有失败的异步 provider 指数退避重试 10 次，
       // 在网络不通时会造成大量无意义的重复请求
@@ -495,10 +450,6 @@ Future<void> main() async {
       ],
       child: const MainApp(),
     ),
-    debugConfig: debugConfig,
-    releaseConfig: releaseConfig,
-    profileConfig: releaseConfig,
-    enableLogger: kDebugMode,
   );
 }
 
@@ -699,9 +650,6 @@ class MainApp extends ConsumerWidget {
                 keyboardFocusGuard,
                 JankNavObserver(),
                 EscFallbackObserver(),
-                // 崩溃/ANR 现场带上当前页面与最近导航轨迹(Crashlytics
-                // custom keys);未开启崩溃采集时内部 no-op。
-                CrashContextNavObserver(),
               ],
               title: '水源社区',
               locale: TranslationProvider.of(context).flutterLocale,
@@ -788,16 +736,11 @@ class MainApp extends ConsumerWidget {
                 result = Listener(
                   behavior: HitTestBehavior.translucent,
                   onPointerDown: (event) {
-                    UserPresenceService().markUserActivity();
                     // 鼠标侧键返回（第 4 按钮，bit flag 0x08）
                     if (PlatformUtils.isDesktop && event.buttons & 0x08 != 0) {
                       navigatorKey.currentState?.maybePop();
                     }
                   },
-                  onPointerMove: (_) =>
-                      UserPresenceService().markUserActivity(),
-                  onPointerSignal: (_) =>
-                      UserPresenceService().markUserActivity(),
                   child: result,
                 );
 
@@ -909,8 +852,6 @@ class _MainPageState extends ConsumerState<MainPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    UserPresenceService().setForeground(true, countAsActivity: true);
-    HardwareKeyboard.instance.addHandler(_handlePresenceKeyEvent);
     if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
       WindowStateService.instance.startListening();
     }
@@ -1022,34 +963,7 @@ class _MainPageState extends ConsumerState<MainPage>
     await _autoCheckUpdate();
     if (!mounted) return;
 
-    // 一次性数据收集告知（仅 Android）
-    if (Platform.isAndroid) {
-      await _showCrashlyticsNotice();
-      if (!mounted) return;
-    }
-
     await _checkClipboardTopicLink();
-  }
-
-  Future<void> _showCrashlyticsNotice() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (prefs.getBool('crashlytics_notice_shown') ?? false) return;
-    await prefs.setBool('crashlytics_notice_shown', true);
-    if (!mounted) return;
-    await showAppDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(S.current.preferences_enableCrashlyticsTitle),
-        content: Text(S.current.preferences_enableCrashlyticsContent),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(S.current.common_confirm),
-          ),
-        ],
-      ),
-    );
   }
 
   void _onDestinationSelected(int index) {
@@ -1157,7 +1071,6 @@ class _MainPageState extends ConsumerState<MainPage>
     if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
       WindowStateService.instance.stopListening();
     }
-    HardwareKeyboard.instance.removeHandler(_handlePresenceKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     _resumeDebounceTimer?.cancel();
     _pendingSingleTap?.cancel();
@@ -1175,15 +1088,6 @@ class _MainPageState extends ConsumerState<MainPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-
-    if (state == AppLifecycleState.resumed) {
-      UserPresenceService().setForeground(true, countAsActivity: true);
-    } else if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      UserPresenceService().setForeground(false);
-    }
 
     if (state == AppLifecycleState.hidden) {
       // hidden 比 paused 更早触发，在系统挂起 Dart isolate 之前启动前台服务
@@ -1240,13 +1144,6 @@ class _MainPageState extends ConsumerState<MainPage>
     } catch (e) {
       debugPrint('[MainPage] 恢复前台失败: $e');
     }
-  }
-
-  bool _handlePresenceKeyEvent(KeyEvent event) {
-    if (event is KeyDownEvent || event is KeyRepeatEvent) {
-      UserPresenceService().markUserActivity();
-    }
-    return false;
   }
 
   Future<void> _checkClipboardTopicLink() async {

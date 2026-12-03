@@ -24,7 +24,6 @@ import '../pages/topic_detail_page/topic_detail_page.dart';
 import '../models/topic.dart' show Post, MentionedUser, LinkCount;
 import '../providers/download_provider.dart';
 import '../providers/selected_topic_provider.dart';
-import '../services/discourse/discourse_service.dart';
 import '../services/discourse_cache_manager.dart';
 import '../services/emoji_handler.dart';
 import '../services/highlighter_service.dart';
@@ -226,41 +225,6 @@ class FluxdoRenderCallbacks {
     html = _injectMentionStatusEmoji(html, post.mentionedUsers);
     html = _injectClickCounts(html, post.linkCounts);
     return html;
-  }
-
-  /// 判断普通链接点击是否应上报 trackClick(skip-list,纯函数,便于单测)。
-  ///
-  /// 逐字对齐 legacy `discourse_html_content_widget._trackClick` 的 skip 判定:
-  /// 跳过 1) 用户链接 /u/username(等价 mention);2) 附件/上传链接
-  /// (upload:// 或 /uploads//secure-uploads//secure-media-uploads/);
-  /// 3) mailto: 邮件;4) # 页内锚点。
-  static bool shouldTrackClick(String url) {
-    // 1. 用户链接(/u/username)
-    if (DiscourseUrlParser.isUserLink(url)) return false;
-    // 2. 附件/上传链接
-    if (url.startsWith('upload://') ||
-        url.contains('/uploads/') ||
-        url.contains('/secure-uploads/') ||
-        url.contains('/secure-media-uploads/')) {
-      return false;
-    }
-    // 3. Email 链接
-    if (url.startsWith('mailto:')) return false;
-    // 4. 锚点链接
-    if (url.startsWith('#')) return false;
-    return true;
-  }
-
-  /// 追踪普通链接点击(fire-and-forget)。
-  ///
-  /// 逐字对齐 legacy `discourse_html_content_widget._trackClick`:仅当有
-  /// [topicId] 时才追踪,且跳过 [shouldTrackClick] 判定的链接。底层
-  /// `DiscourseService().trackClick` 自带 catchError(POST /clicks/track),
-  /// 失败只 debugPrint 不抛,这里直接调用即可,无需再包 try。
-  static void _trackClick(String url, int postId, int? topicId) {
-    if (topicId == null) return;
-    if (!shouldTrackClick(url)) return;
-    DiscourseService().trackClick(url: url, postId: postId, topicId: topicId);
   }
 
   /// 默认内部链接点击。
@@ -951,10 +915,6 @@ class FluxdoRenderCallbacks {
 
     return FluxdoRenderCallbacks(
       linkHandler: (ctx, href) {
-        // 先追踪链接点击(fire-and-forget,对齐 legacy
-        // discourse_html_content_widget._trackClick:在 launchContentLink
-        // 之前调用,topicId 为 null 时内部直接跳过)。
-        _trackClick(href, post.id, topicId);
         launchContentLink(
           ctx,
           href,
@@ -1031,7 +991,7 @@ class FluxdoRenderCallbacks {
   ///   `'user_card_$userId'`),避免与正文/其他场景 heroTag 冲突。
   /// - 图片:单图打开(无全帖画廊左右切),菜单隐藏「引用」「复制引用」(无 post)。
   /// - 链接:走 [onInternalLinkTap] 定制(默认 push TopicDetailPage);不追踪
-  ///   点击(trackClick 需 postId)。
+  ///   点击。
   /// - onebox / lazyVideo:点击数传空(无 post.linkCounts)。
   /// - policy:返回 null → 子包 fallback 占位(无 post 无法交互)。
   /// - poll:静态预览卡(从 rawHtml 解选项/属性,无投票交互)——

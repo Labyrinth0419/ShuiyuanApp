@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../services/discourse/discourse_service.dart';
 import '../../services/message_bus_service.dart';
 import '../discourse_providers.dart';
 import '../message_bus/message_bus_service_provider.dart';
@@ -195,59 +194,3 @@ final chatTypingProvider = NotifierProvider.family
     .autoDispose<ChatTypingNotifier, List<TypingUser>, int>(
       ChatTypingNotifier.new,
     );
-
-/// 上报"我正在输入":输入时 enter、停止/发送/离开时 leave。
-/// 官方 composer 语义:presence 有 ~10s 服务端超时,持续输入需周期续报。
-///
-/// [isEnabled] 每次上报前评估:用户开了 hide_presence(隐藏在线状态)
-/// 时必须完全静默——对齐网页版 chat.js 的 user_option.hide_presence
-/// 前置判断,不发任何 /presence/update 请求。
-class ChatTypingReporter {
-  ChatTypingReporter(
-    this._readService,
-    this.channelId, {
-    required bool Function() isEnabled,
-  }) : _isEnabled = isEnabled;
-
-  /// 惰性取 service(避免持有 WidgetRef/Ref 类型分歧)
-  final DiscourseService Function() _readService;
-  final int channelId;
-  final bool Function() _isEnabled;
-
-  Timer? _keepAlive;
-  bool _present = false;
-
-  String get _channel => '/chat-reply/$channelId';
-
-  /// 每次击键调用(内部节流:未在场时 enter,在场时靠 keepAlive 续)
-  void onTyping() {
-    if (!_isEnabled()) return;
-    if (!_present) {
-      _present = true;
-      _update(present: true);
-    }
-    // 5s 无击键自动 leave(官方 composer 停止输入即退出在场)
-    _keepAlive?.cancel();
-    _keepAlive = Timer(const Duration(seconds: 5), stop);
-  }
-
-  void stop() {
-    _keepAlive?.cancel();
-    _keepAlive = null;
-    if (_present) {
-      _present = false;
-      _update(present: false);
-    }
-  }
-
-  void dispose() => stop();
-
-  void _update({required bool present}) {
-    unawaited(
-      _readService().updatePresence(
-        presentChannels: present ? [_channel] : null,
-        leaveChannels: present ? null : [_channel],
-      ),
-    );
-  }
-}

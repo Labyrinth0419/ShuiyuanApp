@@ -77,10 +77,9 @@ dependencies:
   markdown: ^7.3.1
   emoji_extension: ^1.3.0
   image_picker: ^1.2.1
-  # 扫码登录:已登录设备展示二维码(qr_flutter),待登录设备相机扫码
-  # (mobile_scanner: Android/iOS/macOS) 或从相册解码(zxing2,全平台兜底)
+  # 扫码登录:已登录设备展示二维码(qr_flutter),待登录设备选择图片
+  # 二维码图片由 zxing2 在设备上解码。
   qr_flutter: ^4.1.0
-  mobile_scanner: ^7.4.0
   zxing2: ^0.2.4
   super_clipboard: ^0.9.1
   html2md: ^1.3.2  # 剪贴板 HTML → markdown(富粘贴清洗层)
@@ -141,7 +140,6 @@ dependencies:
   # 直连它的 FFI 符号表(FlutterAvifImpl.flutterAvifFFI),绕开每帧 protobuf
   # 解析 + 双重拷贝的慢桥,见 lib/services/avif_fast_bridge.dart。
   flutter_avif_platform_interface: ^3.1.0
-  catcher_2: ^2.1.5
   logging: ^1.3.0
   timezone: ^0.11.0
   flutter_timezone: ^5.0.2

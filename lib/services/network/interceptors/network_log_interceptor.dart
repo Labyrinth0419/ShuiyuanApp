@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
 
 import '../../log/log_writer.dart';
@@ -83,9 +81,6 @@ class NetworkLogInterceptor extends Interceptor {
       'statusCode': statusCode,
       'duration': duration,
     };
-    if (uri.path == '/topics/timings') {
-      entry.addAll(_timingsDiagnostics(options));
-    }
     // 调用方标注的链路标签(csrf-refresh / otp-redeem / preload-home 等),
     // 让日志里能按链路而非仅按 URL 归因。
     final requestTag = options.spec.requestTag;
@@ -99,40 +94,4 @@ class NetworkLogInterceptor extends Interceptor {
     LogWriter.instance.write(entry);
   }
 
-  Map<String, dynamic> _timingsDiagnostics(RequestOptions options) {
-    final csrfHeader = options.headers['X-CSRF-Token']?.toString();
-    final cookieHeader =
-        options.headers[HttpHeaders.cookieHeader]?.toString() ??
-        options.headers['Cookie']?.toString() ??
-        '';
-    final sentT = RegExp(
-      r'(?:^|;\s*)_t=([^;]*)',
-    ).firstMatch(cookieHeader)?.group(1);
-
-    final csrfState = csrfHeader == null
-        ? 'missing'
-        : csrfHeader.isEmpty
-        ? 'empty'
-        : csrfHeader == 'undefined'
-        ? 'undefined'
-        : 'present';
-
-    return {
-      'csrfHeaderState': csrfState,
-      if (csrfHeader != null) 'csrfHeaderLen': csrfHeader.length,
-      'hasRequestedWith':
-          options.headers['X-Requested-With']?.toString() == 'XMLHttpRequest',
-      'hasDiscourseLoggedInHeader':
-          options.headers['Discourse-Logged-In']?.toString() == 'true',
-      'hasDiscoursePresentHeader':
-          options.headers['Discourse-Present']?.toString() == 'true',
-      'hasCookieHeader': cookieHeader.isNotEmpty,
-      'sentCookieLen': cookieHeader.length,
-      'sentHasT': sentT != null && sentT.isNotEmpty,
-      'sentTLen': sentT?.isNotEmpty == true ? sentT!.length : null,
-      'sentHasForumSession': RegExp(
-        r'(?:^|;\s*)_forum_session=',
-      ).hasMatch(cookieHeader),
-    };
-  }
 }

@@ -127,14 +127,13 @@ class NestedTopicNotifier extends AsyncNotifier<NestedTopicState> {
 
     final target = arg.targetPostNumber;
     if (target != null) {
-      return _loadContext(service, target, sort: 'old', trackVisit: true);
+      return _loadContext(service, target, sort: 'old');
     }
 
     final response = await service.getNestedRoots(
       arg.topicId,
       sort: 'old',
       page: 0,
-      trackVisit: true,
     );
 
     return NestedTopicState(
@@ -153,13 +152,11 @@ class NestedTopicNotifier extends AsyncNotifier<NestedTopicState> {
     DiscourseService service,
     int targetPostNumber, {
     required String sort,
-    bool trackVisit = false,
   }) async {
     final response = await service.getNestedContext(
       arg.topicId,
       targetPostNumber,
       sort: sort,
-      trackVisit: trackVisit,
     );
     final chain = response.buildContextChain();
     return NestedTopicState(

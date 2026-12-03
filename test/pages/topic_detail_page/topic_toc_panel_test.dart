@@ -5,8 +5,6 @@ import 'package:shuiyuanapp/l10n/s.dart';
 import 'package:shuiyuanapp/pages/topic_detail_page/controllers/topic_detail_controller.dart';
 import 'package:shuiyuanapp/pages/topic_detail_page/controllers/topic_toc_controller.dart';
 import 'package:shuiyuanapp/pages/topic_detail_page/widgets/topic_toc_panel.dart';
-import 'package:shuiyuanapp/services/discourse/discourse_service.dart';
-import 'package:shuiyuanapp/services/screen_track.dart';
 import 'package:fluxdo_render/fluxdo_render.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 
@@ -22,8 +20,6 @@ void main() {
   setUp(() {
     detailController = TopicDetailController(
       scrollController: AutoScrollController(),
-      screenTrack: ScreenTrack(DiscourseService()),
-      trackEnabled: false,
     );
     toc = TopicTocController(detailController: detailController);
     // 两级嵌套标题,覆盖深层缩进目录项

@@ -374,7 +374,7 @@ class TopicDetailNotifier extends AsyncNotifier<TopicDetail> {
     _isLoadMoreFailed = false;
     _isLoadPreviousFailed = false;
     final service = ref.read(discourseServiceProvider);
-    final detail = await service.getTopicDetail(arg.topicId, postNumber: arg.postNumber, trackVisit: true);
+    final detail = await service.getTopicDetail(arg.topicId, postNumber: arg.postNumber);
 
     _updateBoundaryState(detail.postStream.posts, detail.postStream.stream);
 

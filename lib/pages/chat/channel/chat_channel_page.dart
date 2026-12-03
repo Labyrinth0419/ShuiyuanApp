@@ -105,14 +105,6 @@ class _ChatChannelPageState extends ConsumerState<ChatChannelPage>
   /// 回复态:非空表示发送时带 in_reply_to_id
   ChatMessage? _replyingTo;
 
-  /// 正在输入上报器(击键 enter presence,5s 静默/发送时 leave;
-  /// hide_presence 用户完全静默)
-  late final ChatTypingReporter _typingReporter = ChatTypingReporter(
-    () => ref.read(discourseServiceProvider),
-    widget.channelId,
-    isEnabled: () => ref.read(currentUserProvider).value?.hidePresence != true,
-  );
-
   /// 高亮的消息 id(定位跳转落点,3s 后淡出)
   int? _highlightedMessageId;
 
@@ -195,7 +187,6 @@ class _ChatChannelPageState extends ConsumerState<ChatChannelPage>
     _inputController.addListener(() {
       final canSend = _inputController.text.trim().isNotEmpty;
       if (canSend != _canSend) setState(() => _canSend = canSend);
-      if (_inputController.text.isNotEmpty) _typingReporter.onTyping();
       _scheduleDraftSave();
     });
     // 定位模式:锚点窗口由 provider key 带着首屏拉,滚动+高亮等首屏就绪
@@ -212,7 +203,6 @@ class _ChatChannelPageState extends ConsumerState<ChatChannelPage>
     // 离开频道立即补报一次(官方 teardown 同款;去抖窗口内的滚动不丢)
     _readDebounce?.cancel();
     _reportVisibleRead();
-    _typingReporter.dispose();
     _highlightTimer?.cancel();
     _scrollIdleTimer?.cancel();
     _scrolling.dispose();
@@ -620,7 +610,6 @@ class _ChatChannelPageState extends ConsumerState<ChatChannelPage>
   Future<void> _send({List<int> uploadIds = const []}) async {
     final text = _inputController.text;
     if (text.trim().isEmpty && uploadIds.isEmpty) return;
-    _typingReporter.stop();
     // 发送即清草稿意图:服务端发送成功会自动清 draft 记录,本地只需
     // 取消待发的节流保存并同步基线
     _draftDebounce?.cancel();

@@ -966,14 +966,8 @@ mixin _AuthMixin on _DiscourseServiceBase {
               );
             }
             options.headers['Discourse-Logged-In'] = 'true';
-            if (UserPresenceService().isPresent) {
-              options.headers['Discourse-Present'] = 'true';
-            } else {
-              options.headers.remove('Discourse-Present');
-            }
           } else {
             options.headers.remove('Discourse-Logged-In');
-            options.headers.remove('Discourse-Present');
           }
 
           debugPrint('[DIO] ${options.method} ${options.uri}');

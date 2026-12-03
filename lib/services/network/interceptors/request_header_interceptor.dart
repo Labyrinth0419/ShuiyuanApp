@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 import '../../../constants.dart';
 import '../../../config/site_config.dart';
 import '../../log/log_writer.dart';
-import '../../user_presence_service.dart';
 import '../cookie/csrf_token_service.dart';
 import '../flux_request_spec.dart';
 
@@ -82,13 +81,6 @@ class RequestHeaderInterceptor extends Interceptor {
     if (options.headers['X-Requested-With'] == 'XMLHttpRequest') {
       options.headers['Origin'] = AppConstants.baseUrl;
       options.headers['Referer'] = '${AppConstants.baseUrl}/';
-      // 告知 Discourse 用户当前在线，使后端更新 last_seen_at
-      // 对齐 Discourse 前端: if (userPresent()) { headers["Discourse-Present"] = "true"; }
-      if (UserPresenceService().isPresent) {
-        options.headers['Discourse-Present'] = 'true';
-      } else {
-        options.headers.remove('Discourse-Present');
-      }
     }
 
     handler.next(options);

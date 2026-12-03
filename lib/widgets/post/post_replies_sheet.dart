@@ -8,7 +8,6 @@ import '../../models/topic.dart';
 import '../../providers/discourse_providers.dart';
 import '../../services/app_error_handler.dart';
 import '../../services/discourse/discourse_service.dart';
-import '../../services/screen_track.dart';
 import '../../services/toast_service.dart';
 import '../../utils/code_selection_context.dart';
 import '../../utils/html_text_mapper.dart';
@@ -87,9 +86,6 @@ class _PostRepliesSheetContentState
   final Map<int, GlobalKey> _postKeys = {};
   int? _highlightPostNumber;
 
-  // 阅读时长上报
-  late final ScreenTrack _screenTrack;
-  final Set<int> _visiblePostNumbers = {};
 
   bool get _canLoadMore => _replies.length < _allReplyIds.length;
   bool get _isLoggedIn => ref.read(currentUserProvider).value != null;
@@ -97,27 +93,9 @@ class _PostRepliesSheetContentState
   @override
   void initState() {
     super.initState();
-    _screenTrack = ScreenTrack(
-      _service,
-      onTimingsSent: (topicId, postNumbers, highestSeen) {
-        if (!mounted) return;
-        // 更新会话已读状态，消除蓝点
-        ref
-            .read(topicSessionProvider(topicId).notifier)
-            .markAsRead(postNumbers);
-      },
-    );
-    if (_isLoggedIn) {
-      _screenTrack.start(widget.topicId);
-    }
     _loadInitial();
   }
 
-  @override
-  void dispose() {
-    _screenTrack.stop();
-    super.dispose();
-  }
 
   Future<void> _loadInitial() async {
     try {
@@ -131,7 +109,6 @@ class _PostRepliesSheetContentState
             _allReplyIds = replies.map((r) => r.id).toList();
             _isLoading = false;
           });
-          _reportVisiblePosts();
         }
         return;
       }
@@ -143,7 +120,6 @@ class _PostRepliesSheetContentState
           _replies.addAll(postStream.posts);
           _isLoading = false;
         });
-        _reportVisiblePosts();
       }
     } on DioException catch (_) {
       if (mounted) {
@@ -291,28 +267,6 @@ class _PostRepliesSheetContentState
     );
   }
 
-  /// 上报可见帖子用于阅读时长统计
-  void _reportVisiblePosts() {
-    if (!_isLoggedIn) return;
-    final postNumbers = <int>{widget.post.postNumber};
-    for (final reply in _replies) {
-      postNumbers.add(reply.postNumber);
-    }
-    _visiblePostNumbers
-      ..clear()
-      ..addAll(postNumbers);
-    _screenTrack.setOnscreen(_visiblePostNumbers);
-    _screenTrack.scrolled();
-  }
-
-  bool _handleScrollNotification(ScrollNotification notification) {
-    if (notification is ScrollUpdateNotification && _isLoggedIn) {
-      _screenTrack.scrolled();
-      _reportVisiblePosts();
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -371,26 +325,23 @@ class _PostRepliesSheetContentState
     final itemCount =
         1 + (hasReplies ? 1 + _replies.length + (_canLoadMore ? 1 : 0) : 0);
 
-    return NotificationListener<ScrollNotification>(
-      onNotification: _handleScrollNotification,
-      child: ListView.builder(
-        controller: scrollController,
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-        itemCount: itemCount,
-        itemBuilder: (context, index) {
-          // 第 0 项：始终显示当前帖子
-          if (index == 0) return _buildPostCard(theme, widget.post);
-          if (!hasReplies) return const SizedBox.shrink();
-          // 第 1 项：回复分隔标题
-          if (index == 1) return _buildRepliesDivider(theme);
-          final replyIndex = index - 2;
-          if (replyIndex == _replies.length) return _buildLoadMore(theme);
-          final reply = _replies[replyIndex];
-          return _isDirectReply(reply)
-              ? _buildPostCard(theme, reply)
-              : _buildNestedReplyCard(theme, reply);
-        },
-      ),
+    return ListView.builder(
+      controller: scrollController,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+      itemCount: itemCount,
+      itemBuilder: (context, index) {
+        // 第 0 项：始终显示当前帖子
+        if (index == 0) return _buildPostCard(theme, widget.post);
+        if (!hasReplies) return const SizedBox.shrink();
+        // 第 1 项：回复分隔标题
+        if (index == 1) return _buildRepliesDivider(theme);
+        final replyIndex = index - 2;
+        if (replyIndex == _replies.length) return _buildLoadMore(theme);
+        final reply = _replies[replyIndex];
+        return _isDirectReply(reply)
+            ? _buildPostCard(theme, reply)
+            : _buildNestedReplyCard(theme, reply);
+      },
     );
   }
 

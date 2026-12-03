@@ -461,8 +461,7 @@ class _TopicPostListState extends State<TopicPostList> {
     // remainingScroll 被压出正常区间,progress 被 clamp 到 0/1,eyeline
     // 钉死在视口顶/底;过冲还会把列表边缘帖(最后一帖等)拉进视口,
     // closest 兜底必命中它 —— 进度条瞬跳到 N/N(或视口顶帖),回弹才
-    // 恢复;visiblePosts 误报更会经 screenTrack 把末帖标记已读,污染
-    // 服务端 lastRead。回界后滚动通知会再次触发本方法,无需补偿。
+    // 恢复可见楼层与当前视口的位置。
     if (position.outOfRange) return;
     final viewportHeight = position.viewportDimension;
 
@@ -542,7 +541,7 @@ class _TopicPostListState extends State<TopicPostList> {
     // 没有帖子包含 eyeline 时（如处于帖子间隙或底部留白），取最近的帖子
     eyelinePostIndex ??= closestPostIndex;
 
-    // 通知可见帖子变化（用于 screenTrack）
+    // 通知可见帖子变化，供列表定位使用。
     if (visiblePostNumbers.isNotEmpty) {
       onVisiblePostsChanged?.call(visiblePostNumbers);
     }

@@ -146,12 +146,6 @@ extension _ScrollActions on _TopicDetailPageState {
     }
   }
 
-  void _updateReadPostNumbers(Set<int> readPostNumbers) {
-    if (setEquals(_lastReadPostNumbers, readPostNumbers)) return;
-    _lastReadPostNumbers = readPostNumbers;
-    _controller.setReadPostNumbers(readPostNumbers);
-  }
-
   void _updateVisiblePosts(Set<int> visiblePostNumbers) {
     _controller.updateVisiblePosts(visiblePostNumbers);
   }

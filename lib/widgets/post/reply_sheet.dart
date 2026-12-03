@@ -20,7 +20,6 @@ import '../../pages/pending_posts_page.dart';
 import '../../services/local_notification_service.dart' show navigatorKey;
 import '../../services/discourse/discourse_service.dart';
 import '../../services/ai_post_review_service.dart';
-import '../../services/presence_service.dart';
 import '../../services/emoji_handler.dart';
 import '../../services/draft_controller.dart';
 import '../../services/dynamic_content_suspension_service.dart';
@@ -221,7 +220,6 @@ class _ReplySheetState extends ConsumerState<ReplySheet> {
   DraftController? _draftController;
 
   // Presence 服务（正在输入状态）
-  PresenceService? _presenceService;
 
   // 私信收件人（初始为目标用户，从草稿恢复时还原草稿中的完整收件人列表）
   late List<String> _recipients = [
@@ -280,12 +278,6 @@ class _ReplySheetState extends ConsumerState<ReplySheet> {
       }
       // 非编辑模式：初始化草稿控制器并加载草稿
       _initDraftController();
-    }
-
-    // 初始化 Presence 服务（非私信场景、非编辑模式）
-    if (!_isInPrivateMessageContext && !_isEditMode && widget.topicId != null) {
-      _presenceService = PresenceService(DiscourseService());
-      _presenceService!.enterReplyChannel(widget.topicId!);
     }
 
     // 添加内容变化监听以触发草稿自动保存
@@ -509,7 +501,6 @@ class _ReplySheetState extends ConsumerState<ReplySheet> {
     _draftController?.dispose();
 
     // 释放 Presence 服务（会自动离开频道）
-    _presenceService?.dispose();
 
     _titleController.dispose();
     _contentController.dispose();

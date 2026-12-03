@@ -448,26 +448,6 @@ mixin _PostsMixin on _DiscourseServiceBase {
     return (response.data as Map<String, dynamic>)['cooked'] as String;
   }
 
-  /// 追踪链接点击
-  void trackClick({
-    required String url,
-    required int postId,
-    required int topicId,
-  }) {
-    _dio.post(
-      '/clicks/track',
-      data: {
-        'url': url,
-        'post_id': postId,
-        'topic_id': topicId,
-      },
-      options: Options(contentType: Headers.formUrlEncodedContentType),
-    ).catchError((e) {
-      debugPrint('[DiscourseService] trackClick failed: $e');
-      return Response(requestOptions: RequestOptions());
-    });
-  }
-
   // ==================== Boost ====================
 
   /// 创建 Boost

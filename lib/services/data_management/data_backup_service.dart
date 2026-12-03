@@ -57,7 +57,8 @@ class DataBackupService {
     'window_', // 桌面端窗口几何(legacy keys)
     // ── 一次性 UI 标记(新设备应重新引导)──
     'onboarding_completed',
-    'crashlytics_notice_shown',
+    'crashlytics_notice_shown', // 旧版本遥测偏好不参与导入导出。
+    'pref_crashlytics',
     'cursor_swipe_hint_',
   ];
 

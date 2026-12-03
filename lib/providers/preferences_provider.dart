@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/topic_card_style.dart';
 import '../navigation/nav_action_bus.dart';
 import '../services/network/request_scheduler_config.dart';
-import '../services/crash_context_reporter.dart';
 import '../utils/blocked_user_filter.dart';
 import '../widgets/topic/topic_card_layout.dart';
 import 'theme_provider.dart';
@@ -133,8 +131,6 @@ class AppPreferences {
   late final Set<String> normalizedBlockedUsernames =
       BlockedUserFilter.normalizedUsernames(blockedUsernames);
 
-  /// 崩溃日志上报（仅 Android）
-  final bool crashlytics;
 
   /// 竖屏锁定
   final bool portraitLock;
@@ -293,7 +289,6 @@ class AppPreferences {
     this.topicFilterWholeWord = false,
     this.blockedUsernames = const [],
     this.showFilterHint = true,
-    required this.crashlytics,
     required this.portraitLock,
     required this.fullscreenSwipeBack,
     required this.exitOnSingleBack,
@@ -354,7 +349,6 @@ class AppPreferences {
     bool? topicFilterWholeWord,
     List<String>? blockedUsernames,
     bool? showFilterHint,
-    bool? crashlytics,
     bool? portraitLock,
     bool? fullscreenSwipeBack,
     bool? exitOnSingleBack,
@@ -416,7 +410,6 @@ class AppPreferences {
       topicFilterWholeWord: topicFilterWholeWord ?? this.topicFilterWholeWord,
       blockedUsernames: blockedUsernames ?? this.blockedUsernames,
       showFilterHint: showFilterHint ?? this.showFilterHint,
-      crashlytics: crashlytics ?? this.crashlytics,
       portraitLock: portraitLock ?? this.portraitLock,
       fullscreenSwipeBack: fullscreenSwipeBack ?? this.fullscreenSwipeBack,
       exitOnSingleBack: exitOnSingleBack ?? this.exitOnSingleBack,
@@ -504,7 +497,6 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
   static const String _topicFilterWholeWordKey = 'pref_topic_filter_whole_word';
   static const String _blockedUsernamesKey = 'pref_blocked_usernames';
   static const String _showFilterHintKey = 'pref_show_filter_hint';
-  static const String _crashlyticsKey = 'pref_crashlytics';
   static const String _portraitLockKey = 'pref_portrait_lock';
   static const String _fullscreenSwipeBackKey = 'pref_fullscreen_swipe_back';
   static const String _exitOnSingleBackKey = 'pref_exit_on_single_back';
@@ -564,9 +556,6 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
   static const String _editorToolbarToolsKey = 'pref_editor_toolbar_tools';
   static const String _topicCardStyleKey = 'pref_topic_card_style';
 
-  static const _crashlyticsChannel = MethodChannel(
-    'com.github.labyrinth0419.shuiyuanapp/crashlytics',
-  );
 
   PreferencesNotifier(this._prefs)
     : super(
@@ -589,7 +578,6 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
           blockedUsernames:
               _prefs.getStringList(_blockedUsernamesKey) ?? const [],
           showFilterHint: _prefs.getBool(_showFilterHintKey) ?? true,
-          crashlytics: _prefs.getBool(_crashlyticsKey) ?? true,
           portraitLock: _prefs.getBool(_portraitLockKey) ?? false,
           fullscreenSwipeBack:
               _prefs.getBool(_fullscreenSwipeBackKey) ?? false,
@@ -764,18 +752,6 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
     if (state.showFilterHint == enabled) return;
     state = state.copyWith(showFilterHint: enabled);
     await _prefs.setBool(_showFilterHintKey, enabled);
-  }
-
-  Future<void> setCrashlytics(bool enabled) async {
-    state = state.copyWith(crashlytics: enabled);
-    await _prefs.setBool(_crashlyticsKey, enabled);
-    if (Platform.isAndroid) {
-      await _crashlyticsChannel.invokeMethod('setCrashlyticsEnabled', {
-        'enabled': enabled,
-      });
-    }
-    // 关闭采集时导航上下文同步停掉
-    CrashContextReporter.setEnabled(Platform.isAndroid && enabled);
   }
 
   Future<void> setPortraitLock(bool enabled) async {

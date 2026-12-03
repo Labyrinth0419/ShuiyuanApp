@@ -42,7 +42,7 @@ class NestedPostList extends ConsumerStatefulWidget {
   final bool Function(ScrollNotification) onScrollNotification;
   final bool hideHeaderTitle;
 
-  /// 可见帖子上报（走 ScreenTrack 上报链路）
+  /// 可见楼层变化，用于本地滚动定位。
   final void Function(Set<int> visiblePostNumbers)? onVisiblePostsChanged;
 
   /// context 定位模式:「查看完整话题」（切回根帖子列表）

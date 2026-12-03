@@ -289,23 +289,6 @@ List<SettingsGroup> buildPreferencesGroups(BuildContext context) {
         ),
       ],
     ),
-    if (Platform.isAndroid)
-      SettingsGroup(
-        title: l10n.preferences_advanced,
-        icon: Symbols.bug_report_rounded,
-        items: [
-          SwitchModel(
-            id: 'crashlytics',
-            title: l10n.preferences_crashlytics,
-            subtitle: l10n.preferences_crashlyticsDesc,
-            icon: Symbols.bug_report_rounded,
-            getValue: (ref) => ref.watch(preferencesProvider).crashlytics,
-            onChanged: (ref, v) =>
-                ref.read(preferencesProvider.notifier).setCrashlytics(v),
-          ),
-        ],
-      ),
-
     SettingsGroup(
       title: l10n.crypto_settingsGroup,
       icon: Symbols.key_rounded,

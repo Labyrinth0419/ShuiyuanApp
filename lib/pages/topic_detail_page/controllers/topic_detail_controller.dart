@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import '../../../models/topic.dart';
-import '../../../services/screen_track.dart';
 import '../../../utils/scroll_jump.dart';
 
 /// 话题详情页滚动状态
@@ -67,7 +66,6 @@ typedef PostSegmentRange = ({int firstScrollIndex, int lastScrollIndex});
 class TopicDetailController extends ChangeNotifier {
   // ============ 滚动相关 ============
   final AutoScrollController scrollController;
-  final VoidCallback? onScrolled;
 
   TopicScrollState _scrollState;
   double _accumulatedScrollDelta = 0;
@@ -97,10 +95,8 @@ class TopicDetailController extends ChangeNotifier {
   bool skipNextJumpHighlight = false;
 
   // ============ 可见性相关 ============
-  final ScreenTrack screenTrack;
 
   final Set<int> _visiblePostNumbers = {};
-  final Set<int> _readPostNumbers = {};
   int _currentVisibleStreamIndex = 1;
   Map<int, int> _postIndexToScrollIndex = const {};
   Map<int, int> _scrollIndexToPostNumber = const {};
@@ -115,17 +111,11 @@ class TopicDetailController extends ChangeNotifier {
   final ValueNotifier<int?> viewportPostNumberNotifier =
       ValueNotifier<int?>(null);
 
-  Timer? _screenTrackThrottleTimer;
-  bool _trackEnabled;
 
   TopicDetailController({
     required this.scrollController,
-    required this.screenTrack,
-    required bool trackEnabled,
-    this.onScrolled,
     int? initialPostNumber,
-  }) : _trackEnabled = trackEnabled,
-       _scrollState = TopicScrollState(jumpTargetPostNumber: initialPostNumber);
+  }) : _scrollState = TopicScrollState(jumpTargetPostNumber: initialPostNumber);
 
   // ============ 滚动状态 Getters ============
 
@@ -163,16 +153,6 @@ class TopicDetailController extends ChangeNotifier {
     return _postSegmentRanges[postNumber];
   }
 
-  bool get trackEnabled => _trackEnabled;
-  set trackEnabled(bool value) {
-    if (_trackEnabled != value) {
-      _trackEnabled = value;
-      if (!_trackEnabled) {
-        screenTrack.stop();
-      }
-    }
-  }
-
   int? get topVisiblePostNumber {
     if (_visiblePostNumbers.isEmpty) return null;
     return _visiblePostNumbers.reduce((a, b) => a < b ? a : b);
@@ -200,7 +180,6 @@ class TopicDetailController extends ChangeNotifier {
 
   /// 处理滚动事件
   void handleScroll() {
-    onScrolled?.call();
 
     // center 坐标系下 before 区是负 offset，"离顶距离"须相对 minScrollExtent
     final shouldShowBackToTop =
@@ -214,8 +193,6 @@ class TopicDetailController extends ChangeNotifier {
       );
     }
 
-    // 滚动时触发进度更新（位置刷新在节流回调内执行）
-    _throttledUpdateScreenTrack();
   }
 
   /// 处理滚动通知，精确检测用户主动滚动
@@ -466,28 +443,6 @@ class TopicDetailController extends ChangeNotifier {
     _visiblePostNumbers
       ..clear()
       ..addAll(visiblePostNumbers);
-    _throttledUpdateScreenTrack();
-  }
-
-  void setReadPostNumbers(Set<int> readPostNumbers) {
-    if (setEquals(_readPostNumbers, readPostNumbers)) return;
-    _readPostNumbers
-      ..clear()
-      ..addAll(readPostNumbers);
-    _throttledUpdateScreenTrack();
-  }
-
-  void _throttledUpdateScreenTrack() {
-    if (_screenTrackThrottleTimer?.isActive ?? false) return;
-    _screenTrackThrottleTimer = Timer(const Duration(milliseconds: 16), () {
-      if (_trackEnabled) {
-        final readOnscreen = _visiblePostNumbers.intersection(_readPostNumbers);
-        screenTrack.setOnscreen(
-          _visiblePostNumbers,
-          readOnscreen: readOnscreen,
-        );
-      }
-    });
   }
 
   /// 更新当前视口帖子（由 eyeline 可见性变化驱动）
@@ -546,7 +501,6 @@ class TopicDetailController extends ChangeNotifier {
   /// 重置可见性数据
   void resetVisibility() {
     _visiblePostNumbers.clear();
-    _screenTrackThrottleTimer?.cancel();
   }
 
   @override
@@ -562,7 +516,6 @@ class TopicDetailController extends ChangeNotifier {
     selectedPostNumberNotifier.dispose();
 
     // 可见性相关
-    _screenTrackThrottleTimer?.cancel();
     streamIndexNotifier.dispose();
     viewportPostNumberNotifier.dispose();
 

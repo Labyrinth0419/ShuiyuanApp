@@ -71,6 +71,7 @@ void main() {
         // 一次性标记
         'onboarding_completed',
         'crashlytics_notice_shown',
+        'pref_crashlytics',
         'ai_chat_guide_shown',
         'profile_stats_card_guide_shown',
         'cursor_swipe_hint_move_left',

@@ -40,7 +40,6 @@ import '../../providers/message_bus_providers.dart';
 import '../../providers/pinned_categories_provider.dart';
 import '../../services/discourse/discourse_service.dart';
 import '../../services/preloaded_data_service.dart';
-import '../../services/screen_track.dart';
 import '../../services/toast_service.dart';
 import '../../services/log/log_writer.dart';
 import '../../services/log/bookmark_edit_trace.dart';
@@ -179,7 +178,7 @@ class TopicDetailPage extends ConsumerStatefulWidget {
 }
 
 class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin, RouteAware {
+    with SingleTickerProviderStateMixin, RouteAware {
   late ProviderContainer _providerContainer;
 
   /// 唯一实例 ID，确保每次打开页面都创建新的 provider 实例
@@ -197,7 +196,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
   // Controller
   late final TopicDetailController _controller;
   late final TopicTocController _tocController;
-  late final ScreenTrack _screenTrack;
 
   // UI State
   final GlobalKey _headerKey = GlobalKey();
@@ -244,7 +242,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
   late final FocusNode _searchFocusNode;
   late final AnimationController _expandController;
   late final Animation<Offset> _animation;
-  Set<int> _lastReadPostNumbers = {};
 
   /// 滚动中推迟的 msgbus 帖子更新(滚停后回放,防滚动路径上方高度跳变)
   final List<PostUpdate> _deferredPostUpdates = [];
@@ -275,7 +272,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
   // 传入的旧 initialBookmark* 写回 fallback，避免已删除的书签被"复活"。
   bool _userMutatedFallback = false;
   ModalRoute<dynamic>? _route;
-  bool _isRouteVisible = true;
 
   /// 进入转场是否已完成。转场期间物化真实帖子列表(缓存命中时首屏多个
   /// PostItem 的构建 + 中文排版)会把大 build 帧砸在动画中间 —— 换什么
@@ -283,8 +279,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
   /// completed 后下一帧再物化,把成本挪出动画窗口。无转场进入(动画
   /// 初始即 completed)时保持 true,零影响。
   bool _routeTransitionDone = true;
-  bool _isParentActive = true;
-  bool _isScreenTrackRunning = false;
 
   /// 初始定位期间被抑制的 eyeline 上报楼层（定位完成后回放）
   int? _suppressedEyelinePostNumber;
@@ -307,8 +301,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _isParentActive = widget.parentActive;
     _providerPostNumber = widget.scrollToPostNumber;
     _searchFocusNode = FocusNode(onKeyEvent: _handleSearchKeyEvent);
 
@@ -331,64 +323,13 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
           }
         });
 
-    final trackEnabled = ref.read(currentUserProvider).value != null;
     _topicSearchNotifier = ref.read(
       topicSearchProvider(widget.topicId).notifier,
     );
 
-    _screenTrack = ScreenTrack(
-      DiscourseService(),
-      debugSourceId: _instanceId,
-      onTimingsSent: (topicId, postNumbers, highestSeen) {
-        debugPrint(
-          '[TopicDetail] onTimingsSent callback triggered: topicId=$topicId, highestSeen=$highestSeen',
-        );
-        final container = _providerContainer;
-        // 更新会话已读状态，触发 PostItem 消除未读圆点
-        container
-            .read(topicSessionProvider(topicId).notifier)
-            .markAsRead(postNumbers);
-        // 先只更新一份全局追踪状态。之前在每个分类列表的 updateSeen 内
-        // 重复写一次，还会因为 ref.read(notifier) 初始化从未打开过的
-        // provider，导致一次阅读上报并发加载全部置顶分类。
-        scheduleIdleTask(() {
-          if (!mounted) return;
-          final tracked = container.read(topicTrackingStateProvider)[topicId];
-          if (tracked != null) {
-            container
-                .read(topicTrackingStateProvider.notifier)
-                .updateTopicRead(
-                  topicId,
-                  highestSeen,
-                  tracked.highestPostNumber,
-                );
-          }
-
-          // 只更新已经存在的列表 provider；未打开的分类没有 UI 状态需要
-          // 同步，绝不能为了一次本地字段更新触发网络初始化。
-          final pinnedIds = container.read(pinnedCategoriesProvider);
-          final categoryIds = [null, ...pinnedIds];
-          for (final categoryId in categoryIds) {
-            final provider = topicListProvider(categoryId);
-            if (!container.exists(provider)) continue;
-            container
-                .read(provider.notifier)
-                .updateSeen(topicId, highestSeen, updateTracking: false);
-          }
-        });
-      },
-    );
-
     _controller = TopicDetailController(
       scrollController: AutoScrollController(),
-      screenTrack: _screenTrack,
-      trackEnabled: trackEnabled,
       initialPostNumber: widget.scrollToPostNumber,
-      onScrolled: () {
-        if (_controller.trackEnabled) {
-          _screenTrack.scrolled();
-        }
-      },
     );
 
     // 话题目录(TOC):依赖 detailController 的段映射做标题级跳转
@@ -735,12 +676,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
       _fallbackBookmarkReminderAt = widget.initialBookmarkReminderAt;
       _fallbackBookmarkableType = widget.initialBookmarkableType;
     }
-    if (oldWidget.parentActive != widget.parentActive) {
-      _isParentActive = widget.parentActive;
-      _syncScreenTrackState(
-        reason: _isParentActive ? 'parent_active' : 'parent_inactive',
-      );
-    }
     if (oldWidget.topicId == widget.topicId &&
         oldWidget.scrollToPostNumber != widget.scrollToPostNumber &&
         widget.scrollToPostNumber != null &&
@@ -781,17 +716,12 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
 
     _route = route;
     appRouteObserver.subscribe(this, route);
-    _isRouteVisible = route.isCurrent;
     final enterAnim = route.animation;
     if (enterAnim != null && !enterAnim.isCompleted) {
       _routeTransitionDone = false;
       enterAnim.addStatusListener(_onRouteEnterAnimStatus);
     }
     _schedulePostShortcutRegistration();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _syncScreenTrackState(reason: 'route_subscribed');
-    });
   }
 
   void _onRouteEnterAnimStatus(AnimationStatus status) {
@@ -816,7 +746,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
     if (_route != null) {
       appRouteObserver.unsubscribe(this);
     }
-    WidgetsBinding.instance.removeObserver(this);
     _expandController.dispose();
     _showTitleNotifier.dispose();
     _isScrolledUnderNotifier.dispose();
@@ -826,7 +755,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
     _pageController.dispose();
     _currentPageNotifier.dispose();
     _controller.scrollController.removeListener(_onScroll);
-    _screenTrack.stop();
     _controller.dispose();
     _tocController.dispose();
     if (PlatformUtils.isDesktop) {
@@ -839,20 +767,12 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final hasFocus = state == AppLifecycleState.resumed;
-    _screenTrack.setHasFocus(hasFocus);
-  }
-
-  @override
   void didPush() {
-    _setRouteVisible(true, 'did_push');
     _schedulePostShortcutRegistration();
   }
 
   @override
   void didPopNext() {
-    _setRouteVisible(true, 'did_pop_next');
     _schedulePostShortcutRegistration();
     // 叠栈的详情页 pop 后,恢复本页的 heroTag 滚动能力
     HeroVisibilityController.instance.sourceScrollResolver =
@@ -861,53 +781,9 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
 
   @override
   void didPushNext() {
-    _setRouteVisible(false, 'did_push_next');
     // 兜底清自研选区(工具栏/托柄是顶层 OverlayEntry,新 push 的页面路由
     // 压不住它们)。常规弹层靠选区层失焦监听自清,这里防御非焦点路径。
     SelectionCoordinator.instance.clearActive();
-  }
-
-  @override
-  void didPop() {
-    _setRouteVisible(false, 'did_pop');
-  }
-
-  void _setRouteVisible(bool visible, String reason) {
-    if (_isRouteVisible == visible) return;
-    _isRouteVisible = visible;
-    _syncScreenTrackState(reason: reason);
-  }
-
-  void _syncScreenTrackState({required String reason}) {
-    final shouldRun =
-        _controller.trackEnabled && _isRouteVisible && _isParentActive;
-    if (shouldRun == _isScreenTrackRunning) return;
-
-    if (shouldRun) {
-      _screenTrack.start(widget.topicId);
-      // start() 会 reset _onscreen，用 controller 当前已知的可见帖子恢复
-      // 避免因 CF 验证等场景 stop→start 后 _onscreen 为空导致无法记录阅读时长
-      if (_controller.visiblePostNumbers.isNotEmpty) {
-        _screenTrack.setOnscreen(_controller.visiblePostNumbers);
-        _screenTrack.scrolled();
-      }
-    } else {
-      _screenTrack.stop();
-    }
-    _isScreenTrackRunning = shouldRun;
-
-    LogWriter.instance.write({
-      'timestamp': DateTime.now().toIso8601String(),
-      'level': 'info',
-      'type': 'lifecycle',
-      'event': 'screen_track_state',
-      'message': shouldRun ? 'ScreenTrack 启动' : 'ScreenTrack 停止',
-      'topicId': widget.topicId,
-      'screenTrackSourceId': _instanceId,
-      'routeVisible': _isRouteVisible,
-      'parentActive': _isParentActive,
-      'reason': reason,
-    });
   }
 
   void _scheduleCheckTitleVisibility() {
@@ -2178,16 +2054,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
     final isLoggedIn = ref.watch(currentUserProvider).value != null;
     final canShowDetailPane = MasterDetailLayout.canShowBothPanesFor(context);
 
-    ref.listen<AsyncValue<void>>(authStateProvider, (_, _) {
-      if (!context.mounted) return;
-      final stillLoggedIn = ref.read(currentUserProvider).value != null;
-      if (_controller.trackEnabled != stillLoggedIn) {
-        _controller.trackEnabled = stillLoggedIn;
-        _syncScreenTrackState(
-          reason: stillLoggedIn ? 'auth_logged_in' : 'auth_logged_out',
-        );
-      }
-    });
 
     final params = _params;
     // 整页 rebuild 解耦:顶层不再 watch 完整 detail —— 生产 STALL-PROF
@@ -2200,20 +2066,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
       topicDetailProvider(params).select((a) => a.value != null),
     );
     final notifier = ref.read(topicDetailProvider(params).notifier);
-
-    // 会话已读集合变化(timings 上报成功后 markAsRead)只需推给 controller
-    // 供 screenTrack 计算 readOnscreen,不触发 rebuild —— 与
-    // _buildPostListContent 里的 ref.read 配对(那里承担 detail 变化时的重算)。
-    ref.listen(topicSessionProvider(widget.topicId), (_, next) {
-      final currentDetail = ref.read(topicDetailProvider(params)).value;
-      if (currentDetail == null) return;
-      final readPostNumbers = <int>{
-        for (final post in currentDetail.postStream.posts)
-          if (post.read) post.postNumber,
-        ...next.readPostNumbers,
-      };
-      _updateReadPostNumbers(readPostNumbers);
-    });
 
     _maybeSwitchToMasterDetail(canShowDetailPane);
 
@@ -2905,23 +2757,6 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _tocController.updateTopic(detail);
     });
-    // read 而非 watch：sessionState 只用于合成 readPostNumbers 推给 controller,
-    // 不驱动任何 UI(未读圆点由 PostItem 内部细粒度 Consumer 自行监听)。
-    // watch 会让每次 timings 上报成功(markAsRead)都整页 rebuild;
-    // session 变化时的推送由 build() 里的 ref.listen 承担。
-    final sessionState = ref.read(topicSessionProvider(widget.topicId));
-
-    if (posts.isNotEmpty) {
-      final readPostNumbers = <int>{};
-      for (final post in posts) {
-        if (post.read) {
-          readPostNumbers.add(post.postNumber);
-        }
-      }
-      readPostNumbers.addAll(sessionState.readPostNumbers);
-      _updateReadPostNumbers(readPostNumbers);
-    }
-
     // 计算分割线位置（热门回复模式下不显示）
     int? dividerPostIndex;
     if (!notifier.isSummaryMode) {

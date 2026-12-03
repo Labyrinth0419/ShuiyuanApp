@@ -7,28 +7,9 @@ plugins {
     id("com.android.built-in-kotlin")
     // Flutter 需要在 Android 和内置 Kotlin 插件之后应用。
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services") apply false
-    id("com.google.firebase.crashlytics") apply false
 }
 
 val waterApplicationId = "com.github.labyrinth0419.shuiyuanapp"
-val firebaseConfigFile = file("google-services.json")
-val hasFirebaseConfig = firebaseConfigFile.exists() && runCatching {
-    val config = groovy.json.JsonSlurper().parse(firebaseConfigFile) as? Map<*, *>
-    val clients = config?.get("client") as? List<*>
-    clients?.any { client ->
-        val info = (client as? Map<*, *>)?.get("client_info") as? Map<*, *>
-        val androidInfo = info?.get("android_client_info") as? Map<*, *>
-        androidInfo?.get("package_name") == waterApplicationId
-    } == true
-}.getOrDefault(false)
-
-// 不能将改包名后的客户端连接到上游的 Firebase 项目。
-if (hasFirebaseConfig) {
-    apply(plugin = "com.google.gms.google-services")
-    apply(plugin = "com.google.firebase.crashlytics")
-}
-
 fun Properties.readNonBlank(name: String): String? =
     getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -107,15 +88,6 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(releaseBuildSigningName)
-            // NDK 符号上传:不开的话 libflutter.so / libapp.so 的 native 崩溃在
-            // Crashlytics 里只有裸地址(blameFrame: address: '5148676'),栈帧全空,
-            // 完全无法归因 —— 而 native 崩溃正是当前最大头的崩溃来源。
-            if (hasFirebaseConfig) {
-                configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
-                    nativeSymbolUploadEnabled = true
-                    unstrippedNativeLibsDir = file("build/intermediates/merged_native_libs/release/out/lib")
-                }
-            }
         }
 
         debug {
@@ -171,9 +143,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    implementation(platform("com.google.firebase:firebase-bom:33.14.0"))
-    implementation("com.google.firebase:firebase-crashlytics-ndk")
-    implementation("com.google.firebase:firebase-analytics")
     implementation("org.json:json:20240303")
     implementation("androidx.webkit:webkit:1.15.0")
     // 超出站点限制时使用系统 MediaCodec 压缩，避免引入额外编码器。
