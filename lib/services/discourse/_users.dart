@@ -145,6 +145,19 @@ mixin _UsersMixin on _DiscourseServiceBase {
     return request;
   }
 
+  /// 资料页区分不可见的摘要与请求失败，不改变其他统计调用者的错误语义。
+  Future<UserSummary?> getVisibleUserSummary(String username) async {
+    try {
+      return await getUserSummary(username);
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      if (e.response?.statusCode == 404 && body is Map && body['error_type'] == 'not_found') {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
   Future<UserSummary> _fetchUserSummary(String username) async {
     final response = await _dio.get('/u/$username/summary.json');
     final summary = UserSummary.fromJson(response.data);

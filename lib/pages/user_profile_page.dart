@@ -260,13 +260,7 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage>
 
   /// 桌面端 Esc 关闭当前层:平行视界嵌入层走 onEmbeddedBack,普通路由
   /// maybePop —— 与 TopicDetailPage 的 closeOverlay 语义对齐。
-  late final ShortcutScopeBinding _shortcutScopeBinding = ShortcutScopeBinding(
-    ref: ref,
-    scope: widget.embeddedMode ? ShortcutScope.detail : ShortcutScope.context,
-    // 嵌入面板挂在 IndexedStack 常驻 tab 里:宿主不活跃时注册失效,
-    // 否则截胡其他 tab 的 ESC(见 TopicDetailPage 同注)。
-    enabled: () => !widget.embeddedMode || widget.parentActive,
-  );
+  ShortcutScopeBinding? _shortcutScopeBinding;
 
   /// 全屏形态的 ESC 两段式(右栏开着=让分发落 detail scope 关右栏,
   /// 空了=maybePop 关整页),按右栏开合在 build 里动态同步。
@@ -282,7 +276,11 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage>
       if (!mounted) return;
       final back = widget.onEmbeddedBack;
       if (back == null) return;
-      _shortcutScopeBinding.register(context, {
+      _shortcutScopeBinding = ShortcutScopeBinding(
+        ref: ref,
+        scope: ShortcutScope.detail,
+        enabled: () => !widget.embeddedMode || widget.parentActive,
+      )..register(context, {
         ShortcutAction.closeOverlay: back,
       });
     });
@@ -315,7 +313,7 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage>
 
   @override
   void dispose() {
-    _shortcutScopeBinding.disposeDeferred();
+    _shortcutScopeBinding?.disposeDeferred();
     _standaloneEsc?.dispose();
     _tabController.dispose();
     _scrollController.dispose();
@@ -354,16 +352,16 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage>
     try {
       final service = ref.read(discourseServiceProvider);
       // 并行加载用户基本信息和统计数据
-      final results = await Future.wait([
+      final results = await Future.wait<Object?>([
         service.getUser(widget.username),
-        service.getUserSummary(widget.username),
+        service.getVisibleUserSummary(widget.username),
       ]);
 
       if (mounted) {
         final user = results[0] as User;
         setState(() {
           _user = user;
-          _summary = results[1] as UserSummary;
+          _summary = results[1] as UserSummary?;
           _isFollowed = user.isFollowed ?? false;
           _notificationLevel = user.ignored == true
               ? 'ignore'
@@ -1227,7 +1225,8 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage>
       return const UserProfileSkeleton();
     }
 
-    if (_error != null) {
+    final hidden = _user != null && _summary == null && _error == null;
+    if (_error != null || hidden) {
       return Scaffold(
         appBar: AppBar(
           title: Text(widget.username),
@@ -1244,18 +1243,33 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage>
               ? BackButton(onPressed: widget.onEmbeddedBack)
               : null,
         ),
-        body: ErrorView(
-          error: _error!,
-          stackTrace: _errorStack,
-          onRetry: () {
-            setState(() {
-              _isLoading = true;
-              _error = null;
-              _errorStack = null;
-            });
-            _loadUser();
-          },
-        ),
+        body: hidden
+            ? Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SmartAvatar(
+                      radius: 28,
+                      imageUrl: _user!.getAvatarUrl(size: 112),
+                      fallbackText: _user!.username,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(context.l10n.userProfile_hidden),
+                  ],
+                ),
+              )
+            : ErrorView(
+                error: _error!,
+                stackTrace: _errorStack,
+                onRetry: () {
+                  setState(() {
+                    _isLoading = true;
+                    _error = null;
+                    _errorStack = null;
+                  });
+                  _loadUser();
+                },
+              ),
       );
     }
 

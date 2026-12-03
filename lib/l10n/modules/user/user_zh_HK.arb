@@ -1,5 +1,6 @@
 {
   "@@locale": "zh_HK",
+  "userProfile_hidden": "此用戶的個人資料已隱藏。",
   "followList_followers": "粉絲",
   "followList_following": "關注",
   "privateMessages_title": "私訊",

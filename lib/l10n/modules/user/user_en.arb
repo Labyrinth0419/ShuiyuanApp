@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "userProfile_hidden": "This user’s profile is hidden.",
   "followList_followers": "Followers",
   "followList_following": "Following",
   "privateMessages_title": "Messages",

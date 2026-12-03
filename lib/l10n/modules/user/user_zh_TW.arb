@@ -1,5 +1,6 @@
 {
   "@@locale": "zh_TW",
+  "userProfile_hidden": "此使用者的個人資料已隱藏。",
   "followList_followers": "粉絲",
   "followList_following": "關注",
   "profileStats_addItems": "點擊新增統計項",
