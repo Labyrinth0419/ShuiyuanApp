@@ -4,9 +4,9 @@ import 'package:app_icons/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/profile_stats_config.dart';
 import '../models/user.dart';
-import '../models/connect_stats.dart';
+
 import '../providers/core_providers.dart';
-import '../providers/directory_providers.dart';
+
 import '../providers/profile_stats_provider.dart';
 import '../utils/number_utils.dart';
 import '../l10n/s.dart';
@@ -308,22 +308,8 @@ class _StatsCardContent extends ConsumerWidget {
         return _ResolvedData(
           values: _fromSummary(state.value),
           isLoading: state.isLoading && !state.hasValue,
+          hasError: state.hasError && !state.hasValue,
         );
-      case StatsDataSource.connect:
-        final state = ref.watch(connectStatsProvider);
-        if (state.value != null) {
-          return _ResolvedData(values: _fromConnect(state.value!));
-        }
-        if (state.isLoading) {
-          return const _ResolvedData(isLoading: true);
-        }
-        if (state.hasError) {
-          return _ResolvedData(
-            values: _fromSummary(ref.watch(userSummaryProvider).value),
-            hasError: true,
-          );
-        }
-        return _ResolvedData(values: _fromSummary(ref.watch(userSummaryProvider).value));
     }
   }
 
@@ -343,18 +329,6 @@ class _StatsCardContent extends ConsumerWidget {
     };
   }
 
-  Map<ProfileStatType, int> _fromConnect(ConnectStats c) {
-    return {
-      ProfileStatType.daysVisited: c.daysVisited,
-      ProfileStatType.postsReadCount: c.postsRead,
-      ProfileStatType.likesReceived: c.likesReceived,
-      ProfileStatType.likesGiven: c.likesGiven,
-      ProfileStatType.topicsEntered: c.topicsViewed,
-      ProfileStatType.topicsRepliedTo: c.topicsRepliedTo,
-      ProfileStatType.likesReceivedDays: c.likesReceivedDays,
-      ProfileStatType.likesReceivedUsers: c.likesReceivedUsers,
-    };
-  }
 }
 
 class _StatItemData {
@@ -410,12 +384,6 @@ String getStatLabel(ProfileStatType stat) {
       return S.current.profileStats_bookmarkCount;
     case ProfileStatType.topicsEntered:
       return S.current.profileStats_topicsEntered;
-    case ProfileStatType.topicsRepliedTo:
-      return S.current.profileStats_topicsRepliedTo;
-    case ProfileStatType.likesReceivedDays:
-      return S.current.profileStats_likesReceivedDays;
-    case ProfileStatType.likesReceivedUsers:
-      return S.current.profileStats_likesReceivedUsers;
   }
 }
 
@@ -424,8 +392,6 @@ String getDataSourceLabel(StatsDataSource source) {
   switch (source) {
     case StatsDataSource.summary:
       return S.current.profileStats_sourceSummary;
-    case StatsDataSource.connect:
-      return S.current.profileStats_sourceConnect;
   }
 }
 

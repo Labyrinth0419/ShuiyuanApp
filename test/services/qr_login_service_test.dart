@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/qr_login_service.dart';
+import 'package:shuiyuanapp/services/qr_login_service.dart';
 
 void main() {
   group('QrLoginService payload codec v2', () {
@@ -15,7 +15,7 @@ void main() {
         expiresAt: exp,
       );
       final raw = service.encodePayload(payload);
-      expect(raw.startsWith('fluxdo://qr-login?'), isTrue);
+      expect(raw.startsWith('shuiyuanapp://qr-login?'), isTrue);
       expect(raw.contains('k='), isTrue);
       expect(raw.contains('o='), isTrue);
 
@@ -48,13 +48,13 @@ void main() {
     });
 
     test('reject non fluxdo scheme and v1 token payload', () {
-      expect(service.parsePayload('https://linux.do/t/1'), isNull);
-      expect(service.parsePayload('fluxdo://topic/1'), isNull);
+      expect(service.parsePayload('https://shuiyuan.sjtu.edu.cn/t/1'), isNull);
+      expect(service.parsePayload('shuiyuanapp://topic/1'), isNull);
       expect(service.parsePayload('not a uri'), isNull);
       // 旧 v1 `_t` 协议不再接受
       expect(
         service.parsePayload(
-          'fluxdo://qr-login?v=1&t=oldtoken&u=alice&exp=9999999999999',
+          'shuiyuanapp://qr-login?v=1&t=oldtoken&u=alice&exp=9999999999999',
         ),
         isNull,
       );

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/pages/search_page.dart';
-import 'package:fluxdo/pages/settings_page.dart';
+import 'package:shuiyuanapp/pages/search_page.dart';
+import 'package:shuiyuanapp/pages/settings_page.dart';
 
 Widget _layoutProbe(Size size) {
   return MaterialApp(
@@ -20,14 +20,14 @@ Widget _layoutProbe(Size size) {
 }
 
 void main() {
-  test('搜索框标准化无协议的 L 站链接', () {
+  test('搜索框仅标准化本站的无协议链接', () {
     expect(
-      normalizeDirectSearchLink('linux.do/t/topic/123/4'),
-      'https://linux.do/t/topic/123/4',
+      normalizeDirectSearchLink('shuiyuan.sjtu.edu.cn/t/topic/123/4'),
+      'https://shuiyuan.sjtu.edu.cn/t/topic/123/4',
     );
     expect(
-      normalizeDirectSearchLink('www.linux.do/u/alice'),
-      'https://www.linux.do/u/alice',
+      normalizeDirectSearchLink('www.shuiyuan.sjtu.edu.cn/u/alice'),
+      'www.shuiyuan.sjtu.edu.cn/u/alice',
     );
     expect(normalizeDirectSearchLink('/t/123'), '/t/123');
     expect(normalizeDirectSearchLink('普通关键词'), '普通关键词');

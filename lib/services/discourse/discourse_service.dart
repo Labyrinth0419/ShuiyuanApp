@@ -55,6 +55,8 @@ import '../user_api_key_service.dart';
 import '../user_presence_service.dart';
 import '../../l10n/s.dart';
 import '../../utils/url_helper.dart';
+import '../upload_policy.dart';
+import 'package:mime/mime.dart' show lookupMimeType;
 
 part '_auth.dart';
 part '_login.dart';
@@ -120,7 +122,7 @@ abstract class _DiscourseServiceBase {
   Future<void> finalizeNativeLoginSuccess(String identifier);
 }
 
-/// Linux.do API 服务
+/// 水源社区 Discourse API 服务
 class DiscourseService extends _DiscourseServiceBase
     with
         _AuthMixin,
@@ -145,7 +147,9 @@ class DiscourseService extends _DiscourseServiceBase
         _AssignMixin,
         _ChatMixin {
   static const String baseUrl = AppConstants.baseUrl;
-  static const String _usernameKey = 'linux_do_username';
+  static int get maxMediaUploadBytes =>
+      UploadPolicy(PreloadedDataService().siteSettingsSync).maxAttachmentBytes;
+  static const String _usernameKey = 'shuiyuan_username';
   static const _summaryCacheDuration = Duration(minutes: 5);
 
   @override

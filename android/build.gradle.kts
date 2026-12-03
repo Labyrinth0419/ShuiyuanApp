@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 allprojects {
     repositories {
         google()
@@ -16,7 +18,18 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 
-    // 统一所有插件子项目的 Java/Kotlin 编译目标为 17，匹配 Kotlin 2.2 默认 JVM target。
+    // 在 Kotlin DSL 生成访问器之前，为已移除 KGP 的插件启用内置 Kotlin。
+    if (project.name in setOf(
+        "image_picker_android",
+        "record_android",
+        "screen_brightness_android",
+    )) {
+        pluginManager.withPlugin("com.android.library") {
+            pluginManager.apply("com.android.built-in-kotlin")
+        }
+    }
+
+    // 统一 Java/Kotlin 编译目标为 17，避免第三方插件默认目标不同。
     // 解决部分插件（如 flutter_avif_android 声明 Java 11、audio_session 声明 Kotlin 11）导致的
     // "Inconsistent JVM Target Compatibility" 构建失败。
     // 必须在 evaluationDependsOn 之前注册 afterEvaluate，否则项目已评估完无法再 hook。
@@ -43,18 +56,20 @@ subprojects {
             targetCompatibility = JavaVersion.VERSION_17.toString()
         }
         // 3. 兜底：覆盖 Kotlin compile task 的 jvmTarget（task 名形如 compileReleaseKotlin）
-        //    用名字匹配 + 反射，避免 import KGP
+        //    使用公共 compilerOptions 属性，兼容 KGP 与内置 Kotlin 的编译任务。
         tasks.matching {
             it.name.startsWith("compile") && it.name.endsWith("Kotlin")
         }.configureEach {
             val task = this
             try {
-                val kotlinOptions = task.javaClass
-                    .getMethod("getKotlinOptions")
+                val compilerOptions = task.javaClass
+                    .getMethod("getCompilerOptions")
                     .invoke(task)
-                kotlinOptions.javaClass
-                    .getMethod("setJvmTarget", String::class.java)
-                    .invoke(kotlinOptions, "17")
+                @Suppress("UNCHECKED_CAST")
+                val jvmTarget = compilerOptions.javaClass
+                    .getMethod("getJvmTarget")
+                    .invoke(compilerOptions) as Property<JvmTarget>
+                jvmTarget.set(JvmTarget.JVM_17)
             } catch (_: Exception) {
                 // 不是 Kotlin compile task 或 API 不可用，跳过
             }

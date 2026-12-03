@@ -14,7 +14,7 @@ import UIKit
 final class PublicFileHandler: NSObject {
   static let shared = PublicFileHandler()
 
-  private static let channelName = "com.fluxdo/public_file"
+  private static let channelName = "com.shuiyuanapp/public_file"
 
   /// 等待导出面板回调的一次性上下文（同一时刻只允许一个导出流程）。
   private var pendingResult: FlutterResult?

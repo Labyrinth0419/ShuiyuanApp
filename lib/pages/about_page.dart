@@ -243,7 +243,7 @@ class _AboutPageState extends State<AboutPage> {
             child: Column(
               children: [
                 Text(
-                  'FluxDO',
+                  '水源社区',
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurface,
@@ -270,13 +270,15 @@ class _AboutPageState extends State<AboutPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SegmentedCardGroup(
               children: [
-                _buildListTile(
+                if (UpdateService.isConfigured)
+                  _buildListTile(
                   context,
                   icon: Symbols.update_rounded,
                   title: context.l10n.about_checkUpdate,
                   onTap: _checkForUpdate,
                 ),
-                _buildListTile(
+                if (UpdateService.isConfigured)
+                  _buildListTile(
                   context,
                   icon: Symbols.swap_horiz_rounded,
                   title: context.l10n.update_githubProxy,
@@ -291,7 +293,7 @@ class _AboutPageState extends State<AboutPage> {
                   title: context.l10n.about_openSourceLicense,
                   onTap: () => showLicensePage(
                     context: context,
-                    applicationName: 'FluxDO',
+                    applicationName: '水源社区',
                     applicationVersion: _version,
                     applicationLegalese: context.l10n.about_legalese,
                   ),

@@ -4,10 +4,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/l10n/s.dart';
-import 'package:fluxdo/models/category.dart';
-import 'package:fluxdo/services/local_notification_service.dart';
-import 'package:fluxdo/widgets/topic/topic_editor_helpers.dart';
+import 'package:shuiyuanapp/l10n/s.dart';
+import 'package:shuiyuanapp/models/category.dart';
+import 'package:shuiyuanapp/services/local_notification_service.dart';
+import 'package:shuiyuanapp/widgets/topic/topic_editor_helpers.dart';
 
 Widget _wrap(Widget child) {
   return TranslationProvider(

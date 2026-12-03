@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/models/topic.dart';
-import 'package:fluxdo/widgets/post/post_boost/boost_content.dart';
+import 'package:shuiyuanapp/models/topic.dart';
+import 'package:shuiyuanapp/widgets/post/post_boost/boost_content.dart';
 
 void main() {
   group('BoostContentParser', () {

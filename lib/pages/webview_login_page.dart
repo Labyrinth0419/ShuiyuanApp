@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:convert';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,8 +10,10 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_ui/m3e_ui.dart';
 import '../constants.dart';
-import '../providers/preferences_provider.dart';
-import '../services/credential_store_service.dart';
+import '../config/site_config.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+
 import '../services/auth_session.dart';
 import '../services/discourse/discourse_service.dart';
 import '../services/preloaded_data_service.dart';
@@ -25,9 +27,9 @@ import '../services/webview_session_cookie_refresh_service.dart';
 import '../services/windows_webview_environment_service.dart';
 import '../services/log/log_writer.dart';
 import '../services/login_ready_coordinator.dart';
-import 'package:common_ui/common_ui.dart';
+
 import '../l10n/s.dart';
-import '../utils/dialog_utils.dart';
+
 
 /// WebView 登录页面（统一使用 flutter_inappwebview）
 class WebViewLoginPage extends ConsumerStatefulWidget {
@@ -42,11 +44,10 @@ class WebViewLoginPage extends ConsumerStatefulWidget {
 }
 
 class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
-  static const Set<String> _runtimeCookieNames = {'_rt'};
 
   final _service = DiscourseService();
   final _cookieJar = CookieJarService();
-  final _credentialStore = CredentialStoreService();
+
   final int _flowGeneration = AuthSession().generation;
   final Uri _baseUri = Uri.parse(AppConstants.baseUrl);
   InAppWebViewController? _controller;
@@ -57,10 +58,10 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
   String? _lastHomeResponseUrl;
   String _url = AppConstants.baseUrl;
   double _progress = 0;
-  String? _savedUsername;
+
   Future<void>? _initialCookieFlushFuture;
-  Completer<void>? _fingerprintCompleter;
-  bool _fingerprintDone = false;
+
+
 
   /// 对话框期间用静态截图盖住 WebView，避免 BackdropFilter 对
   /// hybrid composition 实时回读造成的卡顿。
@@ -73,17 +74,9 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
     _initialCookieFlushFuture = WebViewCookiePriming.instance.prime(
       AppConstants.baseUrl,
     );
-    _loadSavedUsername();
+
   }
 
-  Future<void> _loadSavedUsername() async {
-    final credentials = await _credentialStore.load();
-    if (mounted &&
-        credentials.username != null &&
-        credentials.username!.isNotEmpty) {
-      setState(() => _savedUsername = credentials.username);
-    }
-  }
 
   @override
   void dispose() {
@@ -105,35 +98,6 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
             tooltip: context.l10n.webviewLogin_emailLoginPaste,
             onPressed: _pasteEmailLoginLink,
           ),
-          if (_savedUsername != null)
-            SwipeDismissiblePopupMenuButton<String>(
-              icon: const Icon(Symbols.key_rounded),
-              tooltip: context.l10n.webviewLogin_savedPassword,
-              onSelected: (value) {
-                if (value == 'clear') {
-                  _clearCredentials();
-                }
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  enabled: false,
-                  child: Text(
-                    context.l10n.webviewLogin_lastLogin(_savedUsername!),
-                  ),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'clear',
-                  child: Row(
-                    children: [
-                      const Icon(Symbols.delete_rounded, size: 20),
-                      const SizedBox(width: 8),
-                      Text(context.l10n.webviewLogin_clearSaved),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           IconButton(
             icon: const Icon(Symbols.refresh_rounded),
             onPressed: () => _controller?.reload(),
@@ -176,7 +140,9 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
                   child: WebViewSettings.wrapWithScrollFix(
                     InAppWebView(
                       webViewEnvironment: windowsWebViewEnvironment,
-                      initialSettings: WebViewSettings.visible,
+                      initialSettings: WebViewSettings.visible
+                        ..useShouldOverrideUrlLoading = true,
+                      shouldOverrideUrlLoading: _handleAuthNavigation,
                       initialUserScripts: UnmodifiableListView([
                         ...WebViewSettings.compatPolyfillScripts,
                         UserScript(
@@ -207,38 +173,6 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
                         // 老 WKWebView 的 JS 运行时错误回传到 LogWriter，
                         // 避免 Discourse 升级用了新 ES API 时出现无声白屏。
                         WebViewSettings.registerJsErrorReporter(controller);
-                        // 注册 JS Handler，用于在登录按钮点击时接收凭证
-                        controller.addJavaScriptHandler(
-                          handlerName: 'onLoginCredentials',
-                          callback: (args) {
-                            if (args.isNotEmpty &&
-                                ref.read(preferencesProvider).autoFillLogin) {
-                              try {
-                                final data = args[0] as Map<String, dynamic>;
-                                final username = data['username'] as String?;
-                                final password = data['password'] as String?;
-                                if (username != null &&
-                                    username.isNotEmpty &&
-                                    password != null &&
-                                    password.isNotEmpty) {
-                                  _credentialStore.save(username, password);
-                                  if (mounted) {
-                                    setState(() => _savedUsername = username);
-                                  }
-                                }
-                              } catch (_) {}
-                            }
-                          },
-                        );
-                        controller.addJavaScriptHandler(
-                          handlerName: 'onFingerprintDone',
-                          callback: (_) {
-                            _fingerprintDone = true;
-                            final c = _fingerprintCompleter;
-                            if (c != null && !c.isCompleted) c.complete();
-                            return null;
-                          },
-                        );
                         // 等待 cookie flush 完成再加载 URL，
                         // 确保 WebView 引擎初始化后 cookie 已就位
                         await _awaitInitialCookieFlush();
@@ -254,7 +188,7 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
                         if (Platform.isAndroid) {
                           WidgetsBinding.instance.addPostFrameCallback((_) {
                             const MethodChannel(
-                              'com.fluxdo/webauthn',
+                              'com.shuiyuanapp/webauthn',
                             ).invokeMethod('enableWebAuthentication');
                           });
                         }
@@ -276,9 +210,9 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
                         });
                         _recheckCount = 0;
                         await WebViewSettings.injectScrollFix(controller);
-                        _injectFingerprintHook(controller);
-                        // 自动填充登录表单
-                        await _autoFillLoginForm(controller, url);
+
+
+
                         // 自动检测登录状态
                         await _checkLoginStatus(
                           controller,
@@ -340,43 +274,26 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
     );
   }
 
-  Future<void> _clearCredentials() async {
-    final snapshot = await _controller?.takeScreenshot();
-    if (!mounted) return;
-    if (snapshot != null) {
-      setState(() => _webViewSnapshot = snapshot);
+  /// 从剪贴板粘贴邮箱登录链接
+  Future<NavigationActionPolicy> _handleAuthNavigation(
+    InAppWebViewController controller,
+    NavigationAction action,
+  ) async {
+    final uri = action.request.url;
+    if (uri == null) return NavigationActionPolicy.CANCEL;
+    if (uri.scheme == 'https' || uri.scheme == 'http' ||
+        uri.scheme == 'about') {
+      return NavigationActionPolicy.ALLOW;
     }
-    final bool? confirmed;
-    try {
-      confirmed = await showAppDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(context.l10n.webviewLogin_clearSavedTitle),
-          content: Text(context.l10n.webviewLogin_clearSavedContent),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(context.l10n.common_cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(context.l10n.common_delete),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      if (mounted && _webViewSnapshot != null) {
-        setState(() => _webViewSnapshot = null);
-      }
+    // 交我办的应用跳转由系统处理，认证回调仍由水源 HTTPS 页面确认。
+    if (action.isForMainFrame &&
+        const {'sjtuim', 'jaccount'}.contains(uri.scheme)) {
+      await launchUrl(Uri.parse(uri.toString()),
+          mode: LaunchMode.externalApplication);
     }
-    if (confirmed == true) {
-      await _credentialStore.clear();
-      if (mounted) setState(() => _savedUsername = null);
-    }
+    return NavigationActionPolicy.CANCEL;
   }
 
-  /// 从剪贴板粘贴邮箱登录链接
   Future<void> _pasteEmailLoginLink() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text?.trim() ?? '';
@@ -388,7 +305,8 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
 
     // 验证是否为有效的邮箱登录链接
     final uri = Uri.tryParse(text);
-    if (uri == null || !uri.path.startsWith('/session/email-login/')) {
+    if (uri == null || !SiteConfig.isLoginReturnUri(uri) ||
+        !uri.path.startsWith('/session/email-login/')) {
       ToastService.showError(S.current.webviewLogin_emailLoginInvalidLink);
       return;
     }
@@ -397,88 +315,15 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
     _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(text)));
   }
 
-  /// 自动填充登录表单 + 注入凭证捕获脚本
-  Future<void> _autoFillLoginForm(
-    InAppWebViewController controller,
-    WebUri? url,
-  ) async {
-    final autoFill = ref.read(preferencesProvider).autoFillLogin;
-    if (!autoFill) return;
-
-    final urlStr = url?.toString() ?? '';
-    final host = Uri.tryParse(urlStr)?.host;
-    if (host == null || host != Uri.parse(AppConstants.baseUrl).host) return;
-    // 邮箱链接登录页无需自动填充
-    if (urlStr.contains('/session/email-login/')) return;
-
-    final credentials = await _credentialStore.load();
-    final hasCredentials =
-        credentials.username != null &&
-        credentials.username!.isNotEmpty &&
-        credentials.password != null &&
-        credentials.password!.isNotEmpty;
-
-    // 转义特殊字符防止 JS 注入
-    final escapedUsername = hasCredentials
-        ? jsonEncode(credentials.username!)
-        : 'null';
-    final escapedPassword = hasCredentials
-        ? jsonEncode(credentials.password!)
-        : 'null';
-
-    await controller.evaluateJavascript(
-      source:
-          '''
-      (function() {
-        var savedUser = $escapedUsername;
-        var savedPass = $escapedPassword;
-        var filled = false;
-        var hooked = false;
-        var attempts = 0;
-        var timer = setInterval(function() {
-          var userInput = document.getElementById('login-account-name');
-          var passInput = document.getElementById('login-account-password');
-          if (userInput && passInput) {
-            // 自动填充（仅一次）
-            if (!filled && savedUser && savedPass) {
-              filled = true;
-              userInput.value = savedUser;
-              passInput.value = savedPass;
-              userInput.dispatchEvent(new Event('input', {bubbles: true}));
-              passInput.dispatchEvent(new Event('input', {bubbles: true}));
-            }
-            // 监听登录按钮点击，在提交前捕获凭证
-            if (!hooked) {
-              hooked = true;
-              var loginBtn = document.getElementById('login-button');
-              if (loginBtn) {
-                loginBtn.addEventListener('click', function() {
-                  var u = document.getElementById('login-account-name');
-                  var p = document.getElementById('login-account-password');
-                  if (u && p && u.value && p.value) {
-                    window.flutter_inappwebview.callHandler('onLoginCredentials', {
-                      username: u.value,
-                      password: p.value
-                    });
-                  }
-                }, true);
-              }
-            }
-            clearInterval(timer);
-          }
-          if (++attempts > 30) clearInterval(timer);
-        }, 300);
-      })();
-    ''',
-    );
-  }
-
   /// 检测登录状态，登录成功自动关闭
   Future<void> _checkLoginStatus(
     InAppWebViewController controller, {
     String? currentUrl,
   }) async {
-    if (_loginHandled || _loginInProgress) return;
+    if (!mounted || _loginHandled || _loginInProgress) return;
+    currentUrl = (await controller.getUrl())?.toString();
+    final currentUri = Uri.tryParse(currentUrl ?? '');
+    if (currentUri == null || !SiteConfig.isLoginReturnUri(currentUri)) return;
     _loginInProgress = true;
 
     try {
@@ -491,7 +336,7 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
         return;
       }
 
-      currentUrl ??= (await controller.getUrl())?.toString();
+      currentUrl = (await controller.getUrl())?.toString();
       await _awaitInitialCookieFlush();
       if (mounted && !_isCompletingLogin) {
         setState(() {
@@ -643,182 +488,10 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
     required int requestGeneration,
     required String token,
   }) async {
-    const fingerprintWait = Duration(milliseconds: 2500);
-    const bootstrapTimeout = Duration(seconds: 8);
-    final startedAt = DateTime.now();
-
-    var fingerprintObserved = _fingerprintDone;
-    var bootstrapAttempted = false;
-    var bootstrapOk = false;
-    List<Map<String, dynamic>> runtimeDetails = const [];
-
-    try {
-      if (!fingerprintObserved) {
-        fingerprintObserved = await _waitForFingerprintPost(
-          timeout: fingerprintWait,
-        );
-      }
-
-      if (!AuthSession().isValid(requestGeneration)) {
-        _logRuntimeCookieSync(
-          currentUrl: currentUrl,
-          requestGeneration: requestGeneration,
-          fingerprintObserved: fingerprintObserved,
-          bootstrapAttempted: bootstrapAttempted,
-          bootstrapOk: bootstrapOk,
-          hasRuntimeCookie: false,
-          runtimeCookieDetails: runtimeDetails,
-          elapsedMs: DateTime.now().difference(startedAt).inMilliseconds,
-          skippedReason: 'stale_generation',
-        );
-        return false;
-      }
-
-      await BoundarySyncService.instance.syncFromWebView(
-        currentUrl: currentUrl,
-        controller: controller,
-        cookieNames: null,
-        allowLowConfidenceSessionCookies: true,
-        requestGeneration: requestGeneration,
-        trusted: true,
-      );
-      runtimeDetails = await _runtimeCookieDiagnostics();
-      var hasRuntimeCookie = _hasRuntimeCookie(runtimeDetails);
-
-      if (!hasRuntimeCookie) {
-        bootstrapAttempted = true;
-        final bootstrapResult = await WebViewSessionCookieRefreshService
-            .instance
-            .runOnController(
-              controller,
-              reason: 'webview_login_success',
-              pluginCandidates: PreloadedDataService().pluginCandidatesSync,
-              timeout: bootstrapTimeout,
-            );
-        bootstrapOk = bootstrapResult.ok;
-
-        if (AuthSession().isValid(requestGeneration)) {
-          await BoundarySyncService.instance.syncFromWebView(
-            currentUrl: currentUrl,
-            controller: controller,
-            cookieNames: null,
-            allowLowConfidenceSessionCookies: true,
-            requestGeneration: requestGeneration,
-            trusted: true,
-          );
-          runtimeDetails = await _runtimeCookieDiagnostics();
-          hasRuntimeCookie = _hasRuntimeCookie(runtimeDetails);
-        }
-      }
-
-      if (!AuthSession().isValid(requestGeneration)) {
-        _logRuntimeCookieSync(
-          currentUrl: currentUrl,
-          requestGeneration: requestGeneration,
-          fingerprintObserved: fingerprintObserved,
-          bootstrapAttempted: bootstrapAttempted,
-          bootstrapOk: bootstrapOk,
-          hasRuntimeCookie: hasRuntimeCookie,
-          runtimeCookieDetails: runtimeDetails,
-          elapsedMs: DateTime.now().difference(startedAt).inMilliseconds,
-          skippedReason: 'stale_generation_after_bootstrap',
-        );
-        return false;
-      }
-
-      final browserSessionSynced = hasRuntimeCookie;
-      if (browserSessionSynced) {
-        WebViewSessionCookieRefreshService.instance.markSynced(
-          reason: 'webview_login_success',
-          tToken: token,
-          hasRuntimeCookie: hasRuntimeCookie,
-        );
-      }
-      await WebViewSessionCookieRefreshService.instance.logCookieSummary(
-        reason: 'webview_login_success',
-        bootstrapOk: bootstrapAttempted ? bootstrapOk : null,
-      );
-      _logRuntimeCookieSync(
-        currentUrl: currentUrl,
-        requestGeneration: requestGeneration,
-        fingerprintObserved: fingerprintObserved,
-        bootstrapAttempted: bootstrapAttempted,
-        bootstrapOk: bootstrapOk,
-        hasRuntimeCookie: hasRuntimeCookie,
-        runtimeCookieDetails: runtimeDetails,
-        elapsedMs: DateTime.now().difference(startedAt).inMilliseconds,
-      );
-      return browserSessionSynced;
-    } catch (e) {
-      _logRuntimeCookieSync(
-        currentUrl: currentUrl,
-        requestGeneration: requestGeneration,
-        fingerprintObserved: fingerprintObserved,
-        bootstrapAttempted: bootstrapAttempted,
-        bootstrapOk: bootstrapOk,
-        hasRuntimeCookie: _hasRuntimeCookie(runtimeDetails),
-        runtimeCookieDetails: runtimeDetails,
-        elapsedMs: DateTime.now().difference(startedAt).inMilliseconds,
-        error: e.toString(),
-      );
-      debugPrint('[Login] 登录运行态 Cookie 同步失败: $e');
-      return false;
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> _runtimeCookieDiagnostics() {
-    return _cookieJar.getCookieDiagnosticsForRequest(
-      Uri.parse(AppConstants.baseUrl),
-      names: _runtimeCookieNames,
-    );
-  }
-
-  bool _hasRuntimeCookie(List<Map<String, dynamic>> details) {
-    return details.any(
-      (cookie) =>
-          _runtimeCookieNames.contains(cookie['name']) &&
-          _cookieValueLength(cookie) > 0,
-    );
-  }
-
-  int _cookieValueLength(Map<String, dynamic> cookie) {
-    final value = cookie['valueLength'];
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    return int.tryParse(value?.toString() ?? '') ?? 0;
-  }
-
-  void _logRuntimeCookieSync({
-    required String? currentUrl,
-    required int requestGeneration,
-    required bool fingerprintObserved,
-    required bool bootstrapAttempted,
-    required bool bootstrapOk,
-    required bool hasRuntimeCookie,
-    required List<Map<String, dynamic>> runtimeCookieDetails,
-    required int elapsedMs,
-    String? skippedReason,
-    String? error,
-  }) {
-    final ok = error == null && skippedReason == null && hasRuntimeCookie;
-    LogWriter.instance.write({
-      'timestamp': DateTime.now().toIso8601String(),
-      'level': ok ? 'info' : 'warning',
-      'type': 'auth',
-      'event': 'login_runtime_cookie_sync',
-      'message': '登录收口运行态 Cookie 同步',
-      'currentUrl': currentUrl,
-      'requestGeneration': requestGeneration,
-      'fingerprintObserved': fingerprintObserved,
-      'bootstrapAttempted': bootstrapAttempted,
-      'bootstrapOk': bootstrapOk,
-      'hasRuntimeCookie': hasRuntimeCookie,
-      'runtimeCookieNames': _runtimeCookieNames.toList(growable: false),
-      'runtimeCookieDetails': runtimeCookieDetails,
-      'elapsedMs': elapsedMs,
-      'skippedReason': ?skippedReason,
-      'error': ?error,
-    });
+    if (!AuthSession().isValid(requestGeneration)) return false;
+    final result = await WebViewSessionCookieRefreshService.instance
+        .runOnController(controller, reason: 'sso_login_success');
+    return result.ok && AuthSession().isValid(requestGeneration);
   }
 
   Future<void> _finalizeLoginBootstrap({
@@ -901,6 +574,13 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
           try {
             var meta = document.querySelector('meta[name="current-username"]');
             if (meta && meta.content) return meta.content;
+            var preload = document.querySelector('#data-preloaded, [data-preloaded]');
+            if (preload) {
+              var data = JSON.parse(preload.getAttribute('data-preloaded') || preload.textContent);
+              var user = data.currentUser;
+              if (typeof user === 'string') user = JSON.parse(user);
+              if (user && user.username) return user.username;
+            }
             if (typeof Discourse !== 'undefined' && Discourse.User && Discourse.User.current()) {
               return Discourse.User.current().username;
             }
@@ -940,55 +620,6 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
         CsrfTokenService().setCsrfToken(csrf.toString());
       }
     } catch (_) {}
-  }
-
-  void _injectFingerprintHook(InAppWebViewController controller) {
-    controller.evaluateJavascript(
-      source: '''
-      (function() {
-        if (window.__fpHooked) return;
-        window.__fpHooked = true;
-        function notify() {
-          try { window.flutter_inappwebview.callHandler('onFingerprintDone'); } catch(e) {}
-        }
-        var _f = window.fetch;
-        window.fetch = function(input, init) {
-          var result = _f.apply(this, arguments);
-          if (init && init.method && init.method.toUpperCase() === 'POST' &&
-              typeof init.body === 'string' && init.body.indexOf('visitor_id=') !== -1) {
-            result.then(notify, notify);
-          }
-          return result;
-        };
-        var _o = XMLHttpRequest.prototype.open, _s = XMLHttpRequest.prototype.send;
-        XMLHttpRequest.prototype.open = function(m, u) { this._m = m; return _o.apply(this, arguments); };
-        XMLHttpRequest.prototype.send = function(body) {
-          if (this._m === 'POST' && typeof body === 'string' && body.indexOf('visitor_id=') !== -1) {
-            this.addEventListener('loadend', notify);
-          }
-          return _s.apply(this, arguments);
-        };
-      })();
-    ''',
-    );
-  }
-
-  Future<bool> _waitForFingerprintPost({
-    Duration timeout = const Duration(seconds: 15),
-  }) async {
-    if (_fingerprintDone) return true;
-    final existing = _fingerprintCompleter;
-    final completer = existing != null && !existing.isCompleted
-        ? existing
-        : Completer<void>();
-    _fingerprintCompleter = completer;
-    try {
-      await completer.future.timeout(timeout);
-      return true;
-    } on TimeoutException {
-      debugPrint('[Login] 等待指纹上报超时(${timeout.inMilliseconds}ms)，继续登录流程');
-      return _fingerprintDone;
-    }
   }
 
   Future<void> _handleLoadedResource(

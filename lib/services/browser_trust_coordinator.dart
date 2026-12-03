@@ -611,7 +611,7 @@ class BrowserTrustCoordinator {
             .runOnController(
               c,
               reason: '$reason:startup_webview',
-              pluginCandidates: _preload.pluginCandidatesSync,
+
               isCancelled: () => cancellation.isCancelled,
               cancellationSignal: cancellation.whenCancelled,
             );
@@ -619,18 +619,10 @@ class BrowserTrustCoordinator {
         final bootstrapped = bootstrapResult.ok;
         await _syncCookiesFromController(c);
         if (cancellation.isCancelled) return false;
-        final runtimeDetails = await _jar.getCookieDiagnosticsForRequest(
-          Uri.parse(AppConstants.baseUrl),
-          names: const {'_rt'},
-        );
-        final hasRuntimeCookie = runtimeDetails.any(
-          (cookie) => (cookie['valueLength'] as int? ?? 0) > 0,
-        );
-        if (bootstrapped && hasRuntimeCookie) {
+        if (bootstrapped) {
           WebViewSessionCookieRefreshService.instance.markSynced(
             reason: '$reason:startup_webview',
             tToken: await _jar.getTToken(),
-            hasRuntimeCookie: hasRuntimeCookie,
           );
         }
         _log('startup WebView session bootstrap end reason=$reason');

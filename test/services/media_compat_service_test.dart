@@ -1,14 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/media_compat_service.dart';
+import 'package:shuiyuanapp/services/media_compat_service.dart';
 
 Uint8List _bytes(List<int> head) => Uint8List.fromList([
       ...head,
       ...List.filled(64, 0),
     ]);
 
-/// mp4 (ftyp isom) 头,linux.do 实测「.xz 装 mp4」帖子的真实头部形态
+/// mp4 (ftyp isom) 头,shuiyuan.sjtu.edu.cn 实测「.xz 装 mp4」帖子的真实头部形态
 final _ftypIsom = _bytes([
   0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, // ....ftyp
   0x69, 0x73, 0x6F, 0x6D, // isom
@@ -66,7 +66,7 @@ void main() {
     });
 
     test('detects M4A brand via ftyp fallback (real-world header)', () {
-      // linux.do 「.xz 装 m4a」帖子的真实头部形态(ftyp M4A )
+      // shuiyuan.sjtu.edu.cn 「.xz 装 m4a」帖子的真实头部形态(ftyp M4A )
       final header = _bytes([
         0x00, 0x00, 0x00, 0x1C, 0x66, 0x74, 0x79, 0x70, // ....ftyp
         0x4D, 0x34, 0x41, 0x20, // 'M4A '

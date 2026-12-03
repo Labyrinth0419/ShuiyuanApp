@@ -1,7 +1,7 @@
 /// 媒体压缩策略层(社区「媒体上传」脚本 1:1 移植):
 ///
-/// 码率预算 = (4MB − 96KB 余量) × 8 ÷ 时长秒;三档递降试压,任一档
-/// 产物 < 4MB 即成功。音频档只降码率(AAC 单声道 16kHz);视频档同时
+/// 码率预算 = (站点上限 − 96KB 余量) × 8 ÷ 时长秒;三档递降试压,任一档
+/// 产物 < 站点上限 即成功。音频档只降码率(AAC 单声道 16kHz);视频档同时
 /// 降码率/分辨率/帧率(480p24 → 360p18 → 240p12)。
 ///
 /// 执行层是 [MediaTranscoder] 的三条平台腿;本层纯 Dart,档位函数
@@ -13,9 +13,10 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'media_transcoder.dart';
+import '../../config/site_config.dart';
 
-/// 站点上传体积上限(linux.do 4MB)。
-const int kMaxMediaBytes = 4 * 1024 * 1024;
+/// 站点设置尚未加载时采用水源附件上限。
+const int kMaxMediaBytes = SiteConfig.defaultMaxAttachmentBytes;
 
 /// 压缩目标(留 96KB 容器/元数据余量,脚本同款)。
 const int kTargetMediaBytes = kMaxMediaBytes - 96 * 1024;
@@ -42,9 +43,9 @@ class VideoProfile {
 }
 
 /// 音频三档(脚本 profiles factor 0.72/0.45/0.28,b:a 钳 12k..96k)。
-List<AudioProfile> audioProfilesFor(Duration duration) {
+List<AudioProfile> audioProfilesFor(Duration duration, {int targetBytes = kTargetMediaBytes}) {
   final seconds = math.max(1, duration.inMilliseconds / 1000);
-  final budget = math.max(12000, (kTargetMediaBytes * 8 / seconds).floor());
+  final budget = math.max(12000, (targetBytes * 8 / seconds).floor());
   AudioProfile p(String label, double factor) => AudioProfile(
         label,
         (budget * factor).floor().clamp(12000, 96000),
@@ -61,9 +62,9 @@ List<AudioProfile> audioProfilesFor(Duration duration) {
 /// 折扣系数 0.92/0.66/0.42(原脚本 0.74 起步的 safety margin 过大,
 /// 第一档直接丢 26% 码率;硬编/x264 的码率控制没那么不准,超了还有
 /// 下一档兜底)。
-List<VideoProfile> videoProfilesFor(Duration duration) {
+List<VideoProfile> videoProfilesFor(Duration duration, {int targetBytes = kTargetMediaBytes}) {
   final seconds = math.max(1, duration.inMilliseconds / 1000);
-  final budget = math.max(24000, (kTargetMediaBytes * 8 / seconds).floor());
+  final budget = math.max(24000, (targetBytes * 8 / seconds).floor());
   final audio = budget > 180000 ? 32000 : (budget > 80000 ? 24000 : 16000);
 
   // 码率 → 该码率下观感最优的分辨率/帧率档(bpp 经验值)。
@@ -112,7 +113,7 @@ class CompressResult {
   bool get isOk => path != null;
 }
 
-/// 把 [inputPath] 压缩到 4MB 内。[isAudio] = 走音频档(纯音频文件);
+/// 把 [inputPath] 压缩到 站点上限 内。[isAudio] = 走音频档(纯音频文件);
 /// [onStatus] 回报"快速压缩 42%…"式进展;取消由调用方直接调
 /// [MediaTranscoder.cancel](本函数感知后返回 cancelled)。
 Future<CompressResult> compressMediaToFit(
@@ -121,6 +122,7 @@ Future<CompressResult> compressMediaToFit(
   required bool isAudio,
   required String outputDir,
   void Function(String status)? onStatus,
+  int maxBytes = kMaxMediaBytes,
 }) async {
   final notReady = await transcoder.ensureReady(onStatus: onStatus);
   if (notReady != null) return CompressResult.failed(notReady);
@@ -135,7 +137,7 @@ Future<CompressResult> compressMediaToFit(
 
   final profiles = audioOnly
       ? [
-          for (final p in audioProfilesFor(info.duration))
+          for (final p in audioProfilesFor(info.duration, targetBytes: math.max(1, maxBytes - 96 * 1024)))
             (
               label: p.label,
               codec: 'aac',
@@ -151,7 +153,7 @@ Future<CompressResult> compressMediaToFit(
             ),
         ]
       : [
-          for (final p in videoProfilesFor(info.duration))
+          for (final p in videoProfilesFor(info.duration, targetBytes: math.max(1, maxBytes - 96 * 1024)))
             (
               label: p.label,
               codec: p.codec,
@@ -183,7 +185,7 @@ Future<CompressResult> compressMediaToFit(
         return const CompressResult.cancelled();
       }
       final size = await File(out).length();
-      if (size < kMaxMediaBytes) {
+      if (size <= maxBytes) {
         onStatus?.call('${tier.label}完成 ${(size / 1048576).toStringAsFixed(1)}MB');
         return CompressResult.ok(out);
       }
@@ -196,6 +198,6 @@ Future<CompressResult> compressMediaToFit(
     }
   }
   return CompressResult.failed(
-    lastError != null ? '压缩失败:$lastError' : '压缩后仍超过 4MB,请手动处理后再上传',
+    lastError != null ? '压缩失败:$lastError' : '压缩后仍超过站点限制，请手动处理后再上传',
   );
 }

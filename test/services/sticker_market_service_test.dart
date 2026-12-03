@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:fluxdo/services/sticker_market_service.dart';
+import 'package:shuiyuanapp/services/sticker_market_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,11 +56,11 @@ void main() {
       final service = await newService(adapter);
 
       await service.getGroupsPageWithMeta(2, topic: 'x');
-      await service.getGroupsPage(1, topic: 'linux.do');
+      await service.getGroupsPage(1, topic: 'shuiyuan.sjtu.edu.cn');
 
       expect(adapter.paths, [
         '/assets/market/index/x-page-2.json',
-        '/assets/market/index/linux.do-page-1.json',
+        '/assets/market/index/shuiyuan.sjtu.edu.cn-page-1.json',
       ]);
     });
 

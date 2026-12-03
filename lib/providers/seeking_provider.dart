@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/seeking.dart';
 import '../models/user_action.dart';
 import '../services/discourse/discourse_service.dart';
+import '../services/preloaded_data_service.dart';
 import '../services/network/exceptions/api_exception.dart';
 import 'discourse_providers.dart';
 import 'theme_provider.dart';
@@ -474,12 +475,11 @@ class SeekingNotifier extends StateNotifier<SeekingState>
     final actions = await optional(
       () => _service.getUserActions(username, filter: '1,4,5', isSilent: true),
     );
-    final reactions = await optional(
-      () => _service.getUserReactions(username, isSilent: true),
-    );
-    final boosts = await optional(
-      () => _service.getUserBoostsGiven(username, isSilent: true),
-    );
+    final reactions = PreloadedDataService().reactionsEnabled
+        ? await optional(
+            () => _service.getUserReactions(username, isSilent: true),
+          )
+        : null;
 
     final merged = <SeekingActivity>[];
     if (actions is UserActionResponse) {
@@ -496,13 +496,7 @@ class SeekingNotifier extends StateNotifier<SeekingState>
             .map((r) => SeekingActivity.fromReaction(username, r)),
       );
     }
-    if (boosts is UserBoostsResponse) {
-      merged.addAll(
-        boosts.boosts
-            .take(logLimitPerUser)
-            .map((b) => SeekingActivity.fromBoost(username, b)),
-      );
-    }
+
     // 三路请求在途期间同样可能被移出名单，写回前再验一次
     if (!mounted || !state.users.contains(username)) return;
     _lastFullFetchedAt[username] = DateTime.now();

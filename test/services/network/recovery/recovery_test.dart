@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/network/exceptions/api_exception.dart';
-import 'package:fluxdo/services/network/recovery/policies.dart';
-import 'package:fluxdo/services/network/recovery/recovery_coordinator.dart';
-import 'package:fluxdo/services/network/recovery/recovery_policy.dart';
+import 'package:shuiyuanapp/services/network/exceptions/api_exception.dart';
+import 'package:shuiyuanapp/services/network/recovery/policies.dart';
+import 'package:shuiyuanapp/services/network/recovery/recovery_coordinator.dart';
+import 'package:shuiyuanapp/services/network/recovery/recovery_policy.dart';
 
 /// 恢复层的行为契约。
 ///
@@ -298,7 +298,7 @@ Dio _buildDio(
 }) {
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'https://linux.do',
+      baseUrl: 'https://shuiyuan.sjtu.edu.cn',
       validateStatus: (status) => status != null && status < 400,
     ),
   )..httpClientAdapter = adapter;

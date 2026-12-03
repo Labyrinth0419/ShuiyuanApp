@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/providers/selected_topic_provider.dart';
-import 'package:fluxdo/utils/fluxdo_render_callbacks.dart';
+import 'package:shuiyuanapp/providers/selected_topic_provider.dart';
+import 'package:shuiyuanapp/utils/fluxdo_render_callbacks.dart';
 
 void main() {
   testWidgets('正文站内链接压入当前平行视界栈', (tester) async {
@@ -23,7 +23,7 @@ void main() {
               builder: (context) => TextButton(
                 onPressed: () => callbacks.linkHandler(
                   context,
-                  'https://linux.do/t/topic/42/7',
+                  'https://shuiyuan.sjtu.edu.cn/t/topic/42/7',
                 ),
                 child: const Text('打开站内链接'),
               ),
@@ -65,7 +65,7 @@ void main() {
               builder: (context) => TextButton(
                 onPressed: () => callbacks.linkHandler(
                   context,
-                  'https://linux.do/t/topic/99',
+                  'https://shuiyuan.sjtu.edu.cn/t/topic/99',
                 ),
                 child: const Text('替换右栏'),
               ),

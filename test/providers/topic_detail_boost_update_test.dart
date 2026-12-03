@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/models/topic.dart';
-import 'package:fluxdo/models/user.dart';
-import 'package:fluxdo/providers/topic_detail_provider.dart';
+import 'package:shuiyuanapp/models/topic.dart';
+import 'package:shuiyuanapp/models/user.dart';
+import 'package:shuiyuanapp/providers/topic_detail_provider.dart';
 
 Boost _boost({required int id, required int userId, required String username}) {
   return Boost(

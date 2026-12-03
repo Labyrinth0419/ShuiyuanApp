@@ -1,23 +1,23 @@
-/// 媒体改名上传 helper:short-url 播放路径换算与标签生成。
+/// 媒体上传 helper:short-url 播放路径换算与标签生成。
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/widgets/markdown_editor/media_upload_helper.dart';
+import 'package:shuiyuanapp/widgets/markdown_editor/media_upload_helper.dart';
 
 void main() {
-  test('upload:// 短链 → /uploads/short-url/<b62>.xz(去原扩展)', () {
+  test('upload:// 短链 → /uploads/short-url/<b62>.<ext>（保留扩展名）', () {
     expect(
-      mediaShortUrlToXzPath('upload://lwDn83PDeB3xOUoEeZI9v77qGJa.mp4'),
-      '/uploads/short-url/lwDn83PDeB3xOUoEeZI9v77qGJa.xz',
+      mediaShortUrlToPath('upload://lwDn83PDeB3xOUoEeZI9v77qGJa.mp4'),
+      '/uploads/short-url/lwDn83PDeB3xOUoEeZI9v77qGJa.mp4',
     );
     expect(
-      mediaShortUrlToXzPath('upload://abc'),
-      '/uploads/short-url/abc.xz',
+      mediaShortUrlToPath('upload://abc'),
+      '/uploads/short-url/abc',
     );
-    // 非短链兜底:仅换扩展
+    // 非短链保持原始 URL
     expect(
-      mediaShortUrlToXzPath('/uploads/default/original/1X/a.mp3'),
-      '/uploads/default/original/1X/a.xz',
+      mediaShortUrlToPath('/uploads/default/original/1X/a.mp3'),
+      '/uploads/default/original/1X/a.mp3',
     );
   });
 
@@ -25,11 +25,11 @@ void main() {
     expect(
       buildMediaTag(
         isAudio: true,
-        srcPath: '/uploads/short-url/abc.xz',
+        srcPath: '/uploads/short-url/abc',
         mime: 'audio/mpeg',
       ),
       '<audio controls>\n'
-      '  <source src="/uploads/short-url/abc.xz" type="audio/mpeg">\n'
+      '  <source src="/uploads/short-url/abc" type="audio/mpeg">\n'
       '</audio>',
     );
   });
@@ -37,7 +37,7 @@ void main() {
   test('语音消息包 [wrap=voice] 壳', () {
     final tag = buildMediaTag(
       isAudio: true,
-      srcPath: '/uploads/short-url/abc.xz',
+      srcPath: '/uploads/short-url/abc',
       mime: 'audio/mp4',
       voice: true,
     );
@@ -48,11 +48,11 @@ void main() {
   test('video 标签带默认宽高', () {
     final tag = buildMediaTag(
       isAudio: false,
-      srcPath: '/uploads/short-url/xyz.xz',
+      srcPath: '/uploads/short-url/xyz.mp4',
       mime: 'video/mp4',
     );
     expect(tag, contains('<video width="640" height="360" controls>'));
     expect(tag,
-        contains('<source src="/uploads/short-url/xyz.xz" type="video/mp4">'));
+        contains('<source src="/uploads/short-url/xyz.mp4" type="video/mp4">'));
   });
 }

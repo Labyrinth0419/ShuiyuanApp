@@ -808,20 +808,14 @@ extension _UserActions on _TopicDetailPageState {
   }
 
   Future<void> _togglePostLike(Post post) async {
+    if (!post.nativeLike.canToggle) return;
     try {
-      final result = await DiscourseService().toggleReaction(
-        post.id,
-        post.currentUserReaction?.id ?? 'heart',
-      );
+      final service = ref.read(discourseServiceProvider);
+      final summary = post.nativeLike.acted
+          ? await service.unlikePost(post.id)
+          : await service.likePost(post.id);
       if (!mounted) return;
-
-      ref
-          .read(topicDetailProvider(_params).notifier)
-          .updatePostReaction(
-            post.id,
-            result['reactions'] as List<PostReaction>,
-            result['currentUserReaction'] as PostReaction?,
-          );
+      ref.read(topicDetailProvider(_params).notifier).updatePostActions(post.id, summary);
     } on DioException catch (_) {
       // 网络错误已由 ErrorInterceptor 处理
     } catch (e, s) {

@@ -71,46 +71,63 @@ mixin _PostsMixin on _DiscourseServiceBase {
     throw Exception(S.current.error_unknownResponseFormat);
   }
 
+  /// 水源的点赞人由原生帖子动作提供，与 Retort 的表情用户无关。
+  Future<({List<ReactionUser> users, bool hasMore})> getPostLikeUsers(
+    int postId, {required int page}
+  ) async {
+    const limit = 30;
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/post_action_users.json',
+      queryParameters: {
+        'id': postId, 'post_action_type_id': 2, 'page': page, 'limit': limit,
+      },
+    );
+    final data = response.data!;
+    final users = (data['post_action_users'] as List)
+        .cast<Map<String, dynamic>>().map(ReactionUser.fromJson).toList();
+    final total = data['total_rows_post_action_users'] as int?;
+    return (
+      users: users,
+      hasMore: users.length == limit && total != null && (page + 1) * limit < total,
+    );
+  }
+
   /// 点赞帖子
-  Future<void> likePost(int postId) async {
+  Future<List<dynamic>> likePost(int postId) async {
     try {
-      await _dio.post(
+      final response = await _dio.post(
         '/post_actions',
         data: {'id': postId, 'post_action_type_id': 2},
         options: Options(contentType: Headers.formUrlEncodedContentType),
       );
+      return response.data['actions_summary'] as List;
     } on DioException catch (e) {
       _throwApiError(e);
     }
   }
 
   /// 取消点赞
-  Future<void> unlikePost(int postId) async {
+  Future<List<dynamic>> unlikePost(int postId) async {
     try {
-      await _dio.delete(
+      final response = await _dio.delete(
         '/post_actions/$postId',
         queryParameters: {'post_action_type_id': 2},
       );
+      return response.data['actions_summary'] as List;
     } on DioException catch (e) {
       _throwApiError(e);
     }
   }
 
-  /// 切换回应
-  Future<Map<String, dynamic>> toggleReaction(int postId, String reaction) async {
+  /// 仅撤回当前用户自己的表情，不调用版主的整组删除接口。
+  Future<List<PostRetort>> setPostRetort(int postId, String emoji, {required bool withdraw}) async {
     try {
-      final response = await _dio.put(
-        '/discourse-reactions/posts/$postId/custom-reactions/$reaction/toggle.json',
+      final response = await _dio.request<Map<String, dynamic>>(
+        '/retorts/$postId.json',
+        data: {'retort': emoji},
+        options: Options(method: withdraw ? 'DELETE' : 'PUT', contentType: Headers.formUrlEncodedContentType),
       );
-      final data = response.data as Map<String, dynamic>;
-      return {
-        'reactions': (data['reactions'] as List?)
-            ?.map((e) => PostReaction.fromJson(e as Map<String, dynamic>))
-            .toList() ?? [],
-        'currentUserReaction': data['current_user_reaction'] != null
-            ? PostReaction.fromJson(data['current_user_reaction'] as Map<String, dynamic>)
-            : null,
-      };
+      return parsePostRetorts(response.data!);
     } on DioException catch (e) {
       _throwApiError(e);
     }

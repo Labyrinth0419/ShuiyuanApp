@@ -35,6 +35,7 @@ class DataBackupService {
     'ai_post_review_guidelines_cache',
     'current_user_cache',
     'user_summary_cache',
+    // 旧站缓存即使从备份导入，也不应再次导出。
     'cdk_user_info',
     'ldc_user_info',
     'update_', // update_cache / update_cache_time / update_etag
@@ -42,7 +43,8 @@ class DataBackupService {
     'bookmark_last_full_sync_',
     'blob_image_cache_last_sweep',
     // ── 会话 / 凭证(跨设备无效或有害)──
-    'linux_do_', // csrf_token / username
+    'shuiyuan_', // csrf_token / username
+    'linux_do_', // 旧版本的敏感键也不能进入备份
     'cookie_',
     'auth_passive_logout_history',
     'bg_shared_session_key',

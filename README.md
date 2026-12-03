@@ -1,174 +1,56 @@
-# FluxDO
+# 水源社区客户端
 
-> 一个真诚、友善、团结、专业的 [Linux.do](https://linux.do/) 第三方客户端
+面向 [上海交通大学水源社区](https://shuiyuan.sjtu.edu.cn/) 的非官方 Flutter 客户端，基于 [FluxDO](https://github.com/Lingyan000/fluxdo) 改造，沿用 GPL-3.0 协议。
 
-[![Telegram Channel](https://img.shields.io/badge/Telegram-Channel-26A5E4?logo=telegram&logoColor=white)](https://t.me/ldxfd)
-[![Telegram Group](https://img.shields.io/badge/Telegram-Group-26A5E4?logo=telegram&logoColor=white)](https://t.me/fluxdo_chat)
+## 本分支的适配
 
-FluxDO 是为 [Linux.do](https://linux.do/) 社区打造的现代化移动和桌面客户端，基于 Flutter 开发，致力于为用户提供流畅、优雅的论坛浏览体验。
+- 论坛地址统一为 `https://shuiyuan.sjtu.edu.cn`。
+- 登录走站点原始的交我办 / jAccount 统一认证，不在客户端收集统一认证密码。
+- 保留话题、回复、搜索、书签、通知、聊天、编辑器等通用 Discourse 功能。
+- 删除 Linux.do 的积分、CDK、打赏、Connect 统计、专属插件与指纹登录实现。
+- 显示名称为“水源社区”，各平台应用标识中的 `fluxdo` 段改为 `shuiyuanapp`，使用水源官方图标。
+- 媒体按站点扩展名白名单及体积限制上传，不再伪装成 `.xz`。
+- 保留并扩展客户端插件接口；本次不包含插件市场、下载器或动态代码执行。
 
-## 下载
-
-<a href="https://github.com/lingyan000/fluxdo/releases"><img alt="Get it on GitHub" src="https://img.shields.io/github/v/release/lingyan000/fluxdo?style=for-the-badge&logo=github&label=GitHub%20Releases" /></a>
-<a href="altstore://source?url=https://lingyan000.github.io/fluxdo/source.json"><img alt="Add to AltStore" src="https://img.shields.io/badge/AltStore-Add_Source-0c6bff?style=for-the-badge&logo=apple" /></a>
-
-### AltStore 安装
-
-1. 在 iOS 设备上安装 [AltStore](https://altstore.io/)
-2. 打开 AltStore，进入 **Browse** → **Sources** → 点击左上角 **+**
-3. 粘贴源地址：
-   ```
-   https://lingyan000.github.io/fluxdo/source.json
-   ```
-4. 在源中找到 FluxDO 并安装
-
-![FluxDO 预览](screenshots/preview.png)
-
-## 特性
-
-### 核心功能
-- **跨平台支持**：Android、iOS、Windows、macOS、Linux
-- **Material Design 3**：现代化 UI 设计，支持动态取色
-- **深色模式**：自动适配系统主题
-- **完整论坛功能**：浏览话题、发帖回复、搜索、通知
-- **内容管理**：书签、浏览历史、关注列表
-- **徽章系统**：查看和展示社区徽章
-- **Markdown 编辑器**：支持富文本编辑和预览
-- **图片支持**：图片上传、查看、保存
-- **投票功能**：参与社区投票
-
-### 技术特性
-- **安全连接**：集成 Rust 实现的 DOH (DNS over HTTPS) 代理
-- **性能优化**：图片缓存、懒加载、代码高亮
-- **实时通知**：MessageBus 实时消息推送
-- **智能渲染**：HTML 内容分块渲染，流畅滚动
-
-## 快速开始
-
-### 前置要求
-
-- Flutter SDK ^3.10.4
-- Rust 工具链（用于编译 DOH 代理）
-- Android Studio / Xcode（移动端开发）
-
-### 安装步骤
-
-1. **克隆仓库**
-   ```bash
-   git clone https://github.com/Lingyan000/fluxdo.git
-   cd fluxdo
-   ```
-
-2. **初始化工作区**
-   ```bash
-   melos bootstrap
-   ```
-   如果没有安装全局 `melos`，可改用 `dart run melos bootstrap`。
-   这一步只负责 workspace 依赖和链接初始化。
-
-3. **安装 `just`**
-   - Windows：`winget install --id Casey.Just --exact`
-   - Windows：`scoop install just`
-   - Windows：`choco install just`
-   - 通用：`cargo install just`
-
-4. **同步项目状态**
-   ```bash
-   just sync
-   ```
-   这一步会统一完成 `flutter pub get`、l10n 生成和代理证书资源同步。
-
-5. **运行应用**
-   ```bash
-   just run -- -d windows
-   just run -- -d macos
-   just run -- --dart-define=cronetHttpNoPlay=true
-   ```
-
-   如果你不想安装 `just`，也可以直接调用 Dart 入口：
-   ```bash
-   dart run tool/project_prep.dart app
-   dart run tool/flutterw.dart run -d windows
-   ```
+详细适配说明见 [水源适配](docs/shuiyuan-adaptation.md)，插件接口见 [插件开发](docs/plugins.md)，测试与构建结果见 [验证记录](docs/shuiyuan-validation.md)。
 
 ## 开发
 
-开发相关的工程化细节已经拆到独立文档，根 README 只保留最短路径。
+需要仓库 `.fvmrc` 指定的 **Flutter 3.44.8**、Rust 工具链，以及目标平台的原生构建工具。
 
-- [开发环境与日常命令](docs/development.md)
-- [发版与 iOS IPA](docs/release.md)
-- [Flatpak 打包说明](docs/flatpak.md)
-
-## 项目结构
-
-```
-fluxdo/
-├── lib/
-│   ├── config/              # 应用配置
-│   ├── models/              # 数据模型（话题、用户、通知等）
-│   ├── modules/             # 功能模块
-│   ├── pages/               # 页面组件
-│   ├── providers/           # Riverpod 状态管理
-│   ├── services/            # 业务逻辑服务
-│   │   ├── network/         # 网络层（DOH、代理、适配器）
-│   │   └── ...
-│   ├── utils/               # 工具类
-│   ├── widgets/             # 可复用组件
-│   └── main.dart
-├── core/
-│   └── doh_proxy/           # Rust DOH 代理实现
-├── packages/                # 本地依赖包
-├── scripts/
-│   └── ci/                  # CI / 打包链路内部脚本
-└── pubspec.yaml
+```powershell
+git submodule update --init --recursive
+flutter pub get --enforce-lockfile --no-example
+dart run tool/gen_l10n.dart
+dart run tool/project_prep.dart certs
+flutter run -d windows
 ```
 
-## 技术栈
+也可沿用项目的 `just` / Dart 包装入口，参见 [开发环境](docs/development.md)。
 
-- **前端框架**：Flutter
-- **状态管理**：Riverpod
-- **网络请求**：Dio + Native Dio Adapter
-- **HTML 渲染**：flutter_widget_from_html
-- **代码高亮**：re_highlight + google_fonts (FiraCode)
-- **图片处理**：extended_image + cached_network_image
-- **本地存储**：shared_preferences + flutter_secure_storage
-- **网络代理**：Rust (DOH + ECH)
+```powershell
+flutter test --no-pub
+flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
+```
 
-## DOH 代理功能
+可选的真实站点验证见 `test/integration/shuiyuan_readonly_smoke_test.dart`。它仅在显式设置进程环境变量 `SHUIYUAN_COOKIE` 时运行，仅发起 GET 请求；不要将 Cookie 提交到 Git、写入配置文件或发布到日志。
 
-FluxDO 集成了基于 Rust 的 DOH (DNS over HTTPS) 代理，提供：
+## 图标与发布
 
-- **DNS 加密查询**：防止 DNS 污染和劫持
-- **多服务器支持**：DNSPod、腾讯 DNS、阿里 DNS、Cloudflare、Canadian Shield、Google、Quad9
-- **ECH 支持**：加密 TLS 握手中的 SNI 字段（用户无感知）
-- **跨平台实现**：
-  - Android/iOS：FFI 调用
-  - Windows/macOS/Linux：独立进程
+图标来源为水源站点公开的 `logo_small` 和 `apple_touch_icon`。更新源资源后，可使用已安装 Pillow 的 Python 重新生成各平台图标：
 
-详细文档请参考 [core/doh_proxy/README.md](https://github.com/Lingyan000/fluxdo_doh)
+```powershell
+python tool/generate_shuiyuan_icons.py
+```
 
-## 关于 Linux.do
+本分支默认禁用上游自动更新，避免把应用更新回 Linux.do 客户端。建立本分支的发布仓库后，可在构建时指定：
 
-[Linux.do](https://linux.do/) 是一个真诚、友善、团结、专业的技术社区，汇聚了众多热爱技术、乐于分享的开发者。FluxDO 作为第三方客户端，致力于为社区成员提供更好的移动和桌面端体验。
+```powershell
+flutter build windows --dart-define=SHUIYUAN_UPDATE_REPOSITORY=owner/repository
+```
 
-**注意**：本项目为非官方客户端，与 Linux.do 官方无直接关联。
+Android 普通深链使用水源域名；客户端无法自行建立服务端的 App Links / Universal Links 信任关系。安装、签名和实际 SSO 交互仍需在目标设备上验证。
 
-## 问题反馈
+## 声明
 
-如果您在使用过程中遇到问题或有建议，欢迎：
-- 在 [Linux.do](https://linux.do/) 论坛发帖讨论
-- 提交 [Issue](https://github.com/Lingyan000/fluxdo/issues)
-
-## 开源协议
-
-本项目基于 [GPL-3.0](LICENSE) 协议开源。
-
-## 致谢
-
-感谢 [Linux.do](https://linux.do/) 社区的所有成员，是你们的真诚、友善、团结、专业让这个社区充满活力。
-
-## 相关文档
-
-- [开发环境与日常命令](docs/development.md)
-- [Flatpak 打包说明](docs/flatpak.md)
-- [发版与 iOS IPA](docs/release.md)
+本项目与水源社区、上海交通大学及 FluxDO 上游均无官方隶属关系。感谢 FluxDO 上游与各开源组件的贡献者；源代码及衍生修改遵循 [GPL-3.0](LICENSE)。

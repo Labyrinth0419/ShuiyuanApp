@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import '../config/site_config.dart';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
@@ -83,7 +84,8 @@ class UpdateInfo {
 
 /// 应用更新检查服务
 class UpdateService {
-  static const String _repository = 'Lingyan000/fluxdo';
+  static const String _repository = SiteConfig.updateRepository;
+  static bool get isConfigured => _repository.isNotEmpty;
   static const String _apiUrl =
       'https://api.github.com/repos/$_repository/releases/latest';
   static const String _autoCheckUpdateKey = 'auto_check_update';
@@ -104,7 +106,7 @@ class UpdateService {
 
   /// 获取自动检查更新设置
   bool getAutoCheckUpdate() {
-    return _prefs?.getBool(_autoCheckUpdateKey) ?? true;
+    return isConfigured && (_prefs?.getBool(_autoCheckUpdateKey) ?? true);
   }
 
   /// 获取自定义 GitHub 反代前缀（空字符串表示未配置，直连）
@@ -219,6 +221,7 @@ class UpdateService {
   /// 返回 [UpdateInfo] 如果检查成功
   /// 抛出异常如果检查失败
   Future<UpdateInfo> checkForUpdate({bool useCache = false}) async {
+    if (!isConfigured) throw StateError('未配置水源客户端的更新源。');
     final currentVersion = await getCurrentVersion();
 
     // 检查缓存是否有效
@@ -238,7 +241,7 @@ class UpdateService {
         options: Options(
           responseType: ResponseType.json,
           headers: {
-            'User-Agent': 'FluxDO-App',
+            'User-Agent': 'ShuiyuanApp',
             'Accept': 'application/vnd.github.v3+json',
             if (storedEtag != null) 'If-None-Match': storedEtag,
           },

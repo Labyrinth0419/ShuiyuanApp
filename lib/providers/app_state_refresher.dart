@@ -12,8 +12,8 @@ import 'user_content_providers.dart';
 import 'category_provider.dart';
 import 'message_bus/notification_providers.dart';
 import 'message_bus/topic_tracking_providers.dart';
-import 'ldc_providers.dart';
-import 'cdk_providers.dart';
+
+
 
 class AppStateRefresher {
   AppStateRefresher._();
@@ -67,8 +67,8 @@ class AppStateRefresher {
       container.read(tabTagsProvider(id).notifier).state = [];
     }
     container.read(activeCategorySlugsProvider.notifier).reset();
-    await container.read(ldcUserInfoProvider.notifier).disable();
-    await container.read(cdkUserInfoProvider.notifier).disable();
+
+
   }
 
   /// 刷新话题列表各 tab
@@ -118,7 +118,7 @@ class AppStateRefresher {
     (c) => c.invalidate(notificationAlertChannelProvider),
     (c) => c.invalidate(latestChannelProvider),
     (c) => c.invalidate(messageBusInitProvider),
-    (c) => c.invalidate(ldcUserInfoProvider),
-    (c) => c.invalidate(cdkUserInfoProvider),
+
+
   ];
 }

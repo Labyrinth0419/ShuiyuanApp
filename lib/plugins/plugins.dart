@@ -1,14 +1,12 @@
-// 站点插件公开 API
-//
-// 用于承载各社区自建的 Discourse 插件能力（非 Discourse 标准功能）。
-// 新增插件：在 `lib/plugins/<name>/` 下实现 [SitePlugin]，
-// 然后在对应站点的 `SiteCustomization.plugins` 里注册。
-export 'character_counts/character_counts_plugin.dart'
-    show CharacterCountsPlugin;
+// 插件宿主与市场适配器共用的版本化接口；不包含动态执行或下载实现。
 export 'plugin_context.dart'
-    show TopicPluginContext, ReplySubmitContext, ComposerMinLengthContext;
+    show
+        TopicPluginContext,
+        ReplySubmitContext,
+        ComposerMinLengthContext,
+        PostContentContext,
+        LinkNavigationContext;
+export 'plugin_manifest.dart' show PluginManifest, PluginHook, RegisteredPlugin;
 export 'plugin_registry.dart' show PluginRegistry;
-export 'reply_cost/reply_cost_plugin.dart' show ReplyCostPlugin;
 export 'site_plugin.dart' show SitePlugin;
 export 'topic_plugin_data.dart' show TopicPluginData;
-export 'warden/warden_plugin.dart' show WardenPlugin;

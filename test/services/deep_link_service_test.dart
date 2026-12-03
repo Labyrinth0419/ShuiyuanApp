@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/deep_link_service.dart';
+import 'package:shuiyuanapp/services/deep_link_service.dart';
 
 class _RecordingNavigatorObserver extends NavigatorObserver {
   final pushedRoutes = <Route<dynamic>>[];
@@ -22,16 +22,16 @@ void main() {
   test('canHandleUri 只接受受支持的 scheme 和 host', () {
     final service = DeepLinkService.instance;
 
-    expect(service.canHandleUri(Uri.parse('https://linux.do/t/123')), isTrue);
+    expect(service.canHandleUri(Uri.parse('https://shuiyuan.sjtu.edu.cn/t/123')), isTrue);
     expect(
-      service.canHandleUri(Uri.parse('https://www.linux.do/t/123')),
-      isTrue,
+      service.canHandleUri(Uri.parse('https://www.shuiyuan.sjtu.edu.cn/t/123')),
+      isFalse,
     );
     expect(
-      service.canHandleUri(Uri.parse('https://meta.linux.do/latest')),
-      isTrue,
+      service.canHandleUri(Uri.parse('https://meta.shuiyuan.sjtu.edu.cn/latest')),
+      isFalse,
     );
-    expect(service.canHandleUri(Uri.parse('fluxdo://topic/123')), isTrue);
+    expect(service.canHandleUri(Uri.parse('shuiyuanapp://topic/123')), isTrue);
     expect(
       service.canHandleUri(Uri.parse('discourse://auth_redirect?payload=x')),
       isTrue,
@@ -40,10 +40,10 @@ void main() {
       service.canHandleUri(Uri.parse('https://example.com/t/123')),
       isFalse,
     );
-    expect(service.canHandleUri(Uri.parse('ftp://linux.do/t/123')), isFalse);
+    expect(service.canHandleUri(Uri.parse('ftp://shuiyuan.sjtu.edu.cn/t/123')), isFalse);
   });
 
-  testWidgets('handleUri 不接管非 linux.do 的话题路径', (tester) async {
+  testWidgets('handleUri 不接管非 shuiyuan.sjtu.edu.cn 的话题路径', (tester) async {
     BuildContext? capturedContext;
 
     await tester.pumpWidget(
@@ -84,7 +84,7 @@ void main() {
     final context = capturedContext!;
     observer.pushedRoutes.clear();
     DeepLinkService.instance.updateContext(context);
-    DeepLinkService.instance.handleUri(Uri.parse('fluxdo://topic/123/5'));
+    DeepLinkService.instance.handleUri(Uri.parse('shuiyuanapp://topic/123/5'));
 
     expect(observer.pushedRoutes, hasLength(1));
     expect(Navigator.of(context).canPop(), isTrue);
@@ -112,7 +112,7 @@ void main() {
     final context = capturedContext!;
     observer.pushedRoutes.clear();
     DeepLinkService.instance.updateContext(context);
-    DeepLinkService.instance.handleUri(Uri.parse('fluxdo://user/alice'));
+    DeepLinkService.instance.handleUri(Uri.parse('shuiyuanapp://user/alice'));
 
     expect(observer.pushedRoutes, hasLength(1));
     expect(Navigator.of(context).canPop(), isTrue);
@@ -140,7 +140,7 @@ void main() {
     final context = capturedContext!;
     observer.pushedRoutes.clear();
     DeepLinkService.instance.updateContext(context);
-    DeepLinkService.instance.handleUri(Uri.parse('fluxdo://Topic/123'));
+    DeepLinkService.instance.handleUri(Uri.parse('shuiyuanapp://Topic/123'));
 
     expect(observer.pushedRoutes, hasLength(1));
     expect(Navigator.of(context).canPop(), isTrue);

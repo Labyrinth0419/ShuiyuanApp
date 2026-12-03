@@ -4,9 +4,9 @@ import 'package:app_icons/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/profile_stats_config.dart';
 import '../models/user.dart';
-import '../models/connect_stats.dart';
+
 import '../providers/core_providers.dart';
-import '../providers/directory_providers.dart';
+
 import '../providers/profile_stats_provider.dart';
 import '../widgets/profile_stats_card.dart';
 import 'package:m3e_ui/m3e_ui.dart';
@@ -182,18 +182,12 @@ class _PreviewSectionState extends ConsumerState<_PreviewSection> {
     switch (_effectiveSource) {
       case StatsDataSource.summary:
         return ref.watch(userSummaryProvider);
-      case StatsDataSource.connect:
-        return ref.watch(connectStatsProvider);
     }
   }
 
   Map<ProfileStatType, int> _resolveValues(WidgetRef ref, ProfileStatsConfig config) {
     switch (config.dataSource) {
       case StatsDataSource.summary:
-        return _fromSummary(ref.watch(userSummaryProvider).value);
-      case StatsDataSource.connect:
-        final c = ref.watch(connectStatsProvider).value;
-        if (c != null) return _fromConnect(c);
         return _fromSummary(ref.watch(userSummaryProvider).value);
     }
   }
@@ -214,18 +208,6 @@ class _PreviewSectionState extends ConsumerState<_PreviewSection> {
     };
   }
 
-  Map<ProfileStatType, int> _fromConnect(ConnectStats c) {
-    return {
-      ProfileStatType.daysVisited: c.daysVisited,
-      ProfileStatType.postsReadCount: c.postsRead,
-      ProfileStatType.likesReceived: c.likesReceived,
-      ProfileStatType.likesGiven: c.likesGiven,
-      ProfileStatType.topicsEntered: c.topicsViewed,
-      ProfileStatType.topicsRepliedTo: c.topicsRepliedTo,
-      ProfileStatType.likesReceivedDays: c.likesReceivedDays,
-      ProfileStatType.likesReceivedUsers: c.likesReceivedUsers,
-    };
-  }
 }
 
 /// 数据源选择

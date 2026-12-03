@@ -24,7 +24,7 @@ class PublicSaveResult {
 /// 其它平台没有「公共目录」这一概念（桌面直接写 ~/Downloads、iOS 只有
 /// 应用 Documents），[isSupported] 为 false，由调用方走各自的路径。
 abstract final class PublicFileChannel {
-  static const MethodChannel _channel = MethodChannel('com.fluxdo/public_file');
+  static const MethodChannel _channel = MethodChannel('com.shuiyuanapp/public_file');
 
   /// 当前平台是否有原生腿（Android：MediaStore + SAF；iOS：导出面板）。
   static bool get isSupported =>

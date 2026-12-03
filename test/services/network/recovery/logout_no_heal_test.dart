@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:enhanced_cookie_jar/enhanced_cookie_jar.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/network/recovery/recovery_policy.dart';
-import 'package:fluxdo/services/network/recovery/session_heal_policy.dart';
+import 'package:shuiyuanapp/services/network/recovery/recovery_policy.dart';
+import 'package:shuiyuanapp/services/network/recovery/session_heal_policy.dart';
 
 /// 登出请求绝不能被会话自愈接手。
 ///
@@ -60,7 +60,7 @@ void main() {
       // 与策略侧排除互为纵深防护:任一生效即可避免卡死
       final options = RequestOptions(
         path: '/session/someuser',
-        baseUrl: 'https://linux.do',
+        baseUrl: 'https://shuiyuan.sjtu.edu.cn',
         method: 'DELETE',
         extra: const {'noRecovery': true},
       );
@@ -77,7 +77,7 @@ AttemptOutcome _failure(
 }) {
   final options = RequestOptions(
     path: path,
-    baseUrl: 'https://linux.do',
+    baseUrl: 'https://shuiyuan.sjtu.edu.cn',
     method: method,
   );
   final response = Response<dynamic>(

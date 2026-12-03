@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import '../../../constants.dart';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
@@ -302,7 +303,7 @@ class CookieDevtoolsExtension {
   // helpers
   // ---------------------------------------------------------------------------
 
-  String _defaultUrl() => 'https://linux.do';
+  String _defaultUrl() => AppConstants.baseUrl;
 
   developer.ServiceExtensionResponse _okResult(Object data) {
     return developer.ServiceExtensionResponse.result(jsonEncode(data));

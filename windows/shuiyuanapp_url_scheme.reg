@@ -1,0 +1,15 @@
+Windows Registry Editor Version 5.00
+
+; ShuiyuanApp URL Scheme Registration
+; 双击此文件或在安装程序中导入以注册 shuiyuanapp:// URL scheme
+
+[HKEY_CURRENT_USER\Software\Classes\shuiyuanapp]
+@="URL:ShuiyuanApp Protocol"
+"URL Protocol"=""
+
+[HKEY_CURRENT_USER\Software\Classes\shuiyuanapp\shell]
+
+[HKEY_CURRENT_USER\Software\Classes\shuiyuanapp\shell\open]
+
+[HKEY_CURRENT_USER\Software\Classes\shuiyuanapp\shell\open\command]
+@="\"C:\\Program Files\\ShuiyuanApp\\shuiyuanapp.exe\" \"%1\""

@@ -1,10 +1,4 @@
-/// 音视频改名上传公共链路(社区「媒体上传」脚本思路的 App 端实现):
-/// 选文件 → 4MB 前置检查 → `.xz` 改名上传(绕站点扩展名白名单)→
-/// 生成 `<audio>/<video>` HTML 标签文本插 raw(cook 原样保留)。
-///
-/// 播放兼容:标签 `type` 写原文件真实 MIME(网页端浏览器/本 app
-/// AVFoundation 按它选解码器);`src` 用 `/uploads/short-url/<b62>.xz`
-/// 相对路径(Rails 动态路由 302 到真实存储,CDN 域名下会 404)。
+/// 音视频按站点白名单上传，播放路径保留服务端短链的真实扩展名。
 library;
 
 import 'dart:async';
@@ -26,7 +20,7 @@ import '../../services/preloaded_data_service.dart';
 /// `authorized_extensions`(staff 追加 `authorized_extensions_for_staff`)
 /// 动态派生,与网页端 `lib/uploads.js` 的 authorizedExtensions 同口径:
 /// 小写、剥空白与点、按 `|` 拆、滤掉带 `*` 的通配项。
-/// 音视频不走这里 —— 那条走 `.xz` 改名绕白名单,见文件头注释。
+/// 音视频同样遵循此名单，不伪造扩展名。
 ///
 /// 返回 null = 不设限(任一名单含 `*`,官方 authorizesAllExtensions
 /// 同款判定;或 siteSettings 未加载 —— 此时让服务端裁决,好过拿一份
@@ -59,17 +53,12 @@ List<String> _extensionsToList(String raw) => raw
     .where((ext) => ext.isNotEmpty && !ext.contains('*'))
     .toList();
 
-/// `upload://<base62>.<ext>` → `/uploads/short-url/<base62>.xz` 播放路径。
-String mediaShortUrlToXzPath(String shortUrl) {
+/// 播放短链走站点路由，避免将上传路径误拼到 CDN 上。
+String mediaShortUrlToPath(String shortUrl) {
   if (shortUrl.startsWith('upload://')) {
-    final token = shortUrl.substring('upload://'.length);
-    final dot = token.lastIndexOf('.');
-    final stem = dot > 0 ? token.substring(0, dot) : token;
-    return '/uploads/short-url/$stem.xz';
+    return '/uploads/short-url/${shortUrl.substring('upload://'.length)}';
   }
-  // 兜底:服务端未返回短链(直返 url)时仅换扩展
-  final dot = shortUrl.lastIndexOf('.');
-  return dot > 0 ? '${shortUrl.substring(0, dot)}.xz' : shortUrl;
+  return shortUrl;
 }
 
 /// 生成插入 raw 的媒体 HTML 标签。[voice] = 语音消息(包 `[wrap=voice]`
@@ -91,7 +80,7 @@ String buildMediaTag({
 }
 
 /// 已有本地媒体文件 → 上传 → 标签文本。失败弹 SnackBar 并返回 null
-/// (4MB 超限的提示文案来自 [uploadMediaAsXz] 的异常信息)。
+/// (媒体超限的提示文案来自 [uploadMedia] 的异常信息)。
 Future<String?> uploadMediaFileAsTag(
   BuildContext context, {
   required String path,
@@ -102,10 +91,10 @@ Future<String?> uploadMediaFileAsTag(
   try {
     var uploadPath = path;
     var uploadName = name;
-    // 超 4MB 先压缩(原生转码,进度对话框可取消);压缩产物换用
+    // 超过站点上限时先压缩(原生转码,进度对话框可取消);压缩产物换用
     // 新文件名算 MIME(m4a/mp4)。取消/失败返回 null(已提示)。
     final size = await File(path).length();
-    if (size >= kMaxMediaBytes) {
+    if (size > DiscourseService.maxMediaUploadBytes) {
       if (!context.mounted) return null;
       final compressed = await compressMediaWithDialog(
         context,
@@ -118,10 +107,10 @@ Future<String?> uploadMediaFileAsTag(
     }
     final mime = lookupMimeType(uploadName) ??
         (isAudio ? 'audio/mpeg' : 'video/mp4');
-    final result = await DiscourseService().uploadMediaAsXz(uploadPath);
+    final result = await DiscourseService().uploadMedia(uploadPath);
     return buildMediaTag(
       isAudio: isAudio,
-      srcPath: mediaShortUrlToXzPath(result.shortUrl),
+      srcPath: mediaShortUrlToPath(result.shortUrl),
       mime: mime,
       voice: voice,
     );
@@ -168,7 +157,7 @@ Future<String?> compressMediaWithDialog(
   final transcoder = MediaTranscoder.forCurrentPlatform();
   if (transcoder == null) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(content: Text('当前平台不支持压缩,请压到 4MB 内再上传')),
+      SnackBar(content: Text('当前平台不支持压缩，请压到 ${UploadResult.formatFileSize(DiscourseService.maxMediaUploadBytes)}以内再上传。')),
     );
     return null;
   }
@@ -181,6 +170,7 @@ Future<String?> compressMediaWithDialog(
     path,
     isAudio: isAudio,
     outputDir: tempDir.path,
+    maxBytes: DiscourseService.maxMediaUploadBytes,
     onStatus: (s) => status.value = s,
   );
 

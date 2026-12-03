@@ -167,19 +167,12 @@ extension PostUpdateMethods on TopicDetailNotifier {
     _updatePostById(postId, (post) => post.copyWith(likeCount: likesCount));
   }
 
-  /// 更新单个帖子的点赞/回应状态
-  void updatePostReaction(
-    int postId,
-    List<PostReaction> reactions,
-    PostReaction? currentUserReaction,
-  ) {
-    _updatePostById(
-      postId,
-      (post) => post.copyWith(
-        reactions: reactions,
-        currentUserReaction: currentUserReaction,
-      ),
-    );
+  /// 仅合并点赞响应，不覆盖请求期间收到的其他楼层更新。
+  void updatePostActions(int postId, List<dynamic> summary) {
+    _updatePostById(postId, (post) => post.withActionsSummary(summary));
+  }
+  void updatePostRetorts(int postId, List<PostRetort> retorts) {
+    _updatePostById(postId, (post) => post.copyWith(retorts: retorts));
   }
 
   /// 更新帖子的问答投票状态(post-voting 插件,direction null = 已撤票)

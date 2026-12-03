@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/network/exceptions/api_exception.dart';
-import 'package:fluxdo/services/network/interceptors/error_interceptor.dart';
+import 'package:shuiyuanapp/services/network/exceptions/api_exception.dart';
+import 'package:shuiyuanapp/services/network/interceptors/error_interceptor.dart';
 
 /// 「限流重试」跨层契约。
 ///
@@ -209,7 +209,7 @@ Future<String> _retryLikeUpload(
 Dio _buildDio(_ScriptedAdapter adapter) {
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'https://linux.do',
+      baseUrl: 'https://shuiyuan.sjtu.edu.cn',
       validateStatus: (status) => status != null && status < 400,
     ),
   )..httpClientAdapter = adapter;

@@ -19,6 +19,8 @@ add_executable(${BINARY_NAME} WIN32
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
+# 应用标题含中文，显式使用 UTF-8，避免受构建机代码页影响。
+target_compile_options(${BINARY_NAME} PRIVATE /utf-8)
 
 
 # Add preprocessor definitions for the build version.

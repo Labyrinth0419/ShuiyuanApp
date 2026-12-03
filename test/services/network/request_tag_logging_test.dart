@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/log/log_writer.dart';
-import 'package:fluxdo/services/network/interceptors/network_log_interceptor.dart';
+import 'package:shuiyuanapp/services/log/log_writer.dart';
+import 'package:shuiyuanapp/services/network/interceptors/network_log_interceptor.dart';
 
 /// `requestTag` 的诊断链路契约。
 ///
@@ -40,7 +40,7 @@ void main() {
 
     final entry = await _readSingleRequestEntry();
     expect(entry['requestTag'], 'csrf-refresh');
-    expect(entry['url'], 'https://linux.do/session/csrf');
+    expect(entry['url'], 'https://shuiyuan.sjtu.edu.cn/session/csrf');
   });
 
   test('未标注的请求不产生 requestTag 字段', () async {
@@ -66,7 +66,7 @@ Future<Map<String, dynamic>> _readSingleRequestEntry() async {
 }
 
 Dio _buildDio() {
-  final dio = Dio(BaseOptions(baseUrl: 'https://linux.do'))
+  final dio = Dio(BaseOptions(baseUrl: 'https://shuiyuan.sjtu.edu.cn'))
     ..httpClientAdapter = _OkAdapter();
   dio.interceptors.add(NetworkLogInterceptor());
   return dio;

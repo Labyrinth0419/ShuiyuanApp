@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/l10n/slang/strings.g.dart';
-import 'package:fluxdo/models/category.dart';
-import 'package:fluxdo/models/search_result.dart';
-import 'package:fluxdo/providers/category_provider.dart';
-import 'package:fluxdo/providers/theme_provider.dart';
-import 'package:fluxdo/services/local_notification_service.dart';
-import 'package:fluxdo/widgets/search/search_preview_dialog.dart';
+import 'package:shuiyuanapp/l10n/slang/strings.g.dart';
+import 'package:shuiyuanapp/models/category.dart';
+import 'package:shuiyuanapp/models/search_result.dart';
+import 'package:shuiyuanapp/providers/category_provider.dart';
+import 'package:shuiyuanapp/providers/theme_provider.dart';
+import 'package:shuiyuanapp/services/local_notification_service.dart';
+import 'package:shuiyuanapp/widgets/search/search_preview_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 SearchPost _post() {

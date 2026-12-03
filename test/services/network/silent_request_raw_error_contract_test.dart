@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/network/exceptions/api_exception.dart';
-import 'package:fluxdo/services/network/interceptors/error_interceptor.dart';
+import 'package:shuiyuanapp/services/network/exceptions/api_exception.dart';
+import 'package:shuiyuanapp/services/network/interceptors/error_interceptor.dart';
 
 /// MessageBus 长轮询的「原始 429」契约。
 ///
@@ -85,7 +85,7 @@ void main() {
 Dio _buildDio({String? retryAfter}) {
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'https://linux.do',
+      baseUrl: 'https://shuiyuan.sjtu.edu.cn',
       validateStatus: (status) => status != null && status < 400,
     ),
   )..httpClientAdapter = _RateLimitedAdapter(retryAfter);

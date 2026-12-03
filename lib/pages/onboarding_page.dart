@@ -141,7 +141,7 @@ class _OnboardingPageState extends State<OnboardingPage> with TickerProviderStat
               fadeAnimation: _fadeAnimations[1],
               slideAnimation: _slideAnimations[1],
               child: Text(
-                'FluxDO',
+                '水源社区',
                 style: theme.textTheme.displayMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                   letterSpacing: -1.5,
@@ -207,30 +207,12 @@ class _OnboardingPageState extends State<OnboardingPage> with TickerProviderStat
             
             const SizedBox(height: 20),
             
-            // Guest Button - Subtle
-            _AnimatedEntry(
-              fadeAnimation: _fadeAnimations[4],
-              slideAnimation: _slideAnimations[4],
-              child: TextButton(
-                onPressed: () => _continueAsGuest(context),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 56),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  foregroundColor: theme.colorScheme.onSurfaceVariant,
-                ),
-                child: Text(
-                  context.l10n.onboarding_guestAccess,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
+            Text(
+              '水源社区需要登录，请使用交我办 / jAccount 统一认证。',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
             ),
-            
+
             const Spacer(),
           ],
         ),
@@ -249,9 +231,6 @@ class _OnboardingPageState extends State<OnboardingPage> with TickerProviderStat
     }
   }
 
-  void _continueAsGuest(BuildContext context) {
-    widget.onComplete();
-  }
 }
 
 class _AnimatedEntry extends StatelessWidget {

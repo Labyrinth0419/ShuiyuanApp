@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/network/adapters/webview_http_adapter.dart';
+import 'package:shuiyuanapp/services/network/adapters/webview_http_adapter.dart';
 
 void main() {
   group('WebViewHttpAdapter.resolveFetchCacheMode', () {
@@ -10,7 +10,7 @@ void main() {
     }) {
       return RequestOptions(
         path: '/latest.json',
-        baseUrl: 'https://linux.do',
+        baseUrl: 'https://shuiyuan.sjtu.edu.cn',
         method: method,
         extra: extra ?? <String, dynamic>{},
       );

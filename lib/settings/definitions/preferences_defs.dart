@@ -37,15 +37,6 @@ List<SettingsGroup> buildPreferencesGroups(BuildContext context) {
               ref.read(preferencesProvider.notifier).setAnonymousShare(v),
         ),
         SwitchModel(
-          id: 'autoFillLogin',
-          title: l10n.preferences_autoFillLogin,
-          subtitle: l10n.preferences_autoFillLoginDesc,
-          icon: Symbols.password_rounded,
-          getValue: (ref) => ref.watch(preferencesProvider).autoFillLogin,
-          onChanged: (ref, v) =>
-              ref.read(preferencesProvider.notifier).setAutoFillLogin(v),
-        ),
-        SwitchModel(
           id: 'clipboardTopicLinkDetection',
           title: l10n.preferences_clipboardTopicLinkDetection,
           subtitle: l10n.preferences_clipboardTopicLinkDetectionDesc,

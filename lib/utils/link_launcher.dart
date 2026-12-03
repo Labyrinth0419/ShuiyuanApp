@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/site_customization.dart';
+import '../config/site_config.dart';
 import '../constants.dart';
+import '../plugins/plugin_context.dart';
+import '../plugins/plugin_registry.dart';
 import '../pages/chat/channel/chat_channel_page.dart';
 import '../pages/image_viewer_page.dart';
 import '../pages/webview_page.dart';
@@ -21,26 +24,22 @@ import 'discourse_url_parser.dart';
 import 'link_security.dart';
 import 'url_helper.dart';
 
-const _browserChannel = MethodChannel('com.github.lingyan000.fluxdo/browser');
+const _browserChannel = MethodChannel('com.github.labyrinth0419.shuiyuanapp/browser');
 
 /// 检查 URL 是否属于站点内部链接（主域名或子域名）
 bool isInternalUrl(Uri uri) {
   final baseUri = Uri.tryParse(AppConstants.baseUrl);
   if (baseUri == null) return false;
 
-  final baseHost = baseUri.host; // 如 'linux.do'
-  final host = uri.host;
-
-  final hostMatches = host == baseHost || host.endsWith('.$baseHost');
-  if (!hostMatches) return false;
+  if (!SiteConfig.isForumUri(uri)) return false;
 
   return UrlHelper.samePrefix(uri.toString());
 }
 
 /// 检查 URL 是否属于站点内部链接（字符串版本，支持相对路径）
 bool isInternalUrlString(String url) {
-  if (url.startsWith('/')) return true;
-  final uri = Uri.tryParse(url);
+  if (url.startsWith('/') && !url.startsWith('//')) return true;
+  final uri = Uri.tryParse(url.startsWith('//') ? 'https:$url' : url);
   if (uri == null) return false;
   return isInternalUrl(uri);
 }
@@ -140,6 +139,15 @@ Future<void> launchContentLink(
     // 短链解析期间列表项可能已离开缓存范围并被销毁，不能再使用旧 context。
     if (!context.mounted) return;
   }
+
+  final target = await PluginRegistry.runBeforeOpenLink(
+    LinkNavigationContext(context: context, url: url),
+  );
+  if (target == null || !context.mounted) return;
+  url = target;
+  final targetUri = Uri.tryParse(url);
+  if (targetUri == null ||
+      const {'javascript', 'file', 'data'}.contains(targetUri.scheme)) return;
 
   // 1. 识别用户链接 /u/username
   final userInfo = DiscourseUrlParser.parseUser(url);

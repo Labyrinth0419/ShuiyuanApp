@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/network/exceptions/api_exception.dart';
-import 'package:fluxdo/services/network/recovery/policies.dart';
-import 'package:fluxdo/services/network/interceptors/error_interceptor.dart';
-import 'package:fluxdo/services/network/recovery/recovery_coordinator.dart';
+import 'package:shuiyuanapp/services/network/exceptions/api_exception.dart';
+import 'package:shuiyuanapp/services/network/recovery/policies.dart';
+import 'package:shuiyuanapp/services/network/interceptors/error_interceptor.dart';
+import 'package:shuiyuanapp/services/network/recovery/recovery_coordinator.dart';
 
 /// 恢复层不得重放不可重放的请求体。
 ///
@@ -92,7 +92,7 @@ void main() {
 Dio _buildDio(_ScriptedAdapter adapter) {
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'https://linux.do',
+      baseUrl: 'https://shuiyuan.sjtu.edu.cn',
       validateStatus: (status) => status != null && status < 400,
     ),
   )..httpClientAdapter = adapter;

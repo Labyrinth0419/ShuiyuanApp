@@ -1,12 +1,12 @@
 import 'package:flutter/widgets.dart';
 
 import 'plugin_context.dart';
+import 'plugin_manifest.dart';
 
 /// 站点插件基类
 ///
-/// 对应 Discourse 侧的社区自有插件（如 linux.do 的 `discourse-reply-cost`）。
-/// 这些功能只在特定社区存在，不属于 Discourse 标准能力，因此不写进核心流程，
-/// 而是由具体站点在 [SiteCustomization.plugins] 里声明启用。
+/// 站点内置插件与未来市场适配器共用同一接口；当前只支持可信的本地实现。
+/// 这里不提供脚本加载器、网络客户端、Cookie 或凭证存储。
 ///
 /// 新增钩子时在此追加带默认实现的方法，已有插件无需改动。
 abstract class SitePlugin {
@@ -14,6 +14,18 @@ abstract class SitePlugin {
 
   /// 插件标识，对齐 Discourse 插件名，例如 `discourse-reply-cost`
   String get id;
+
+  /// 旧实现默认声明原有三个 hook，新增行为须在描述中显式声明。
+  PluginManifest get manifest => PluginManifest(
+    id: id,
+    name: id,
+    version: '0.0.0',
+    hooks: const {
+      PluginHook.beforeReplySubmit,
+      PluginHook.composerMinPostLength,
+      PluginHook.composerCharCountWarning,
+    },
+  );
 
   /// 回复提交前钩子
   ///
@@ -41,4 +53,11 @@ abstract class SitePlugin {
   /// navigator 树以外（如弹层、测试环境），那时 `navigatorKey.currentContext`
   /// 为 null 会直接断言失败。
   String? composerCharCountWarning(BuildContext context) => null;
+
+  /// 仅修改客户端展示的正文，不修改发帖的 raw 或向站点写入数据。
+  String transformPostContent(String html, PostContentContext context) => html;
+
+  /// 内容链接导航前可改写目标或返回 null 取消，之后仍执行核心链接安全检查。
+  Future<String?> beforeOpenLink(LinkNavigationContext context) async =>
+      context.url;
 }

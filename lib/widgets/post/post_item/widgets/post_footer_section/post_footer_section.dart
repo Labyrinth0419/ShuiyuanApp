@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:app_icons/app_icons.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:async';
 import '../../../../../l10n/s.dart';
 import '../../../../../models/topic.dart';
-import '../../../../../modules/ldc_reward/ldc_reward.dart';
+
 import '../../../../../providers/discourse_providers.dart';
 import '../../../../../providers/ai_translation_provider.dart';
 import '../../../../../providers/preferences_provider.dart';
@@ -22,6 +22,11 @@ import '../../../../../services/notion/notion_bookmark_auto_sync.dart';
 import '../../../../../services/toast_service.dart';
 import '../../../post_links.dart';
 import '../post_action_bar.dart';
+import '../post_like_users.dart';
+import '../../../../markdown_editor/emoji_picker.dart';
+import '../../../../../services/discourse_cache_manager.dart';
+import '../../../../../services/emoji_handler.dart';
+import '../../../../../services/preloaded_data_service.dart';
 import '../post_voting_control.dart';
 import '../post_voting_comments_view.dart';
 import '../../../../bookmark/bookmark_edit_sheet_launcher.dart';
@@ -29,7 +34,6 @@ import '../../../../post/post_boost/boost_actions.dart';
 import '../../../../post/post_boost/boost_list.dart';
 import '../../../../post/post_boost/boost_input.dart';
 import '../post_flag_sheet.dart';
-import '../post_reaction_users_sheet.dart';
 import '../post_replies_list.dart';
 import '../post_solution_banner.dart';
 import '../../../../post/post_replies_sheet.dart';
@@ -135,15 +139,16 @@ class PostFooterSection extends ConsumerStatefulWidget {
 
 class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
   final DiscourseService _service = DiscourseService();
-  final GlobalKey _likeButtonKey = GlobalKey();
+  late NativePostLike _like;
+  late List<PostRetort> _retorts;
+  bool _isRetorting = false;
   bool _isLiking = false;
+  bool _showLikeUsers = false;
   bool _isBookmarked = false;
   int? _bookmarkId;
   String? _bookmarkName;
   DateTime? _bookmarkReminderAt;
   bool _isBookmarking = false;
-  late List<PostReaction> _reactions;
-  PostReaction? _currentUserReaction;
   late List<Boost> _boosts;
   late bool _canBoost;
   final List<Post> _replies = [];
@@ -160,12 +165,23 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
   @override
   void initState() {
     super.initState();
+    _like = widget.post.nativeLike;
+    _retorts = widget.post.retorts;
     _syncState();
   }
 
   @override
   void didUpdateWidget(PostFooterSection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.post.id != widget.post.id) _showLikeUsers = false;
+    if (oldWidget.post.id != widget.post.id ||
+        oldWidget.post.nativeLike != widget.post.nativeLike) {
+      _like = widget.post.nativeLike;
+    }
+    if (oldWidget.post.id != widget.post.id ||
+        !listEquals(oldWidget.post.retorts, widget.post.retorts)) {
+      _retorts = widget.post.retorts;
+    }
     if (oldWidget.post != widget.post) {
       _syncState();
     }
@@ -179,8 +195,6 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
   }
 
   void _syncState() {
-    _reactions = List.from(widget.post.reactions ?? []);
-    _currentUserReaction = widget.post.currentUserReaction;
     _isBookmarked = widget.post.bookmarked;
     _bookmarkId = widget.post.bookmarkId;
     _bookmarkName = widget.post.bookmarkName;
@@ -194,9 +208,7 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
   /// 无活跃实例时静默跳过,footer 本地 state 仍保证当场显示)。
   /// 弹幕层/action bar 读的是 provider 的 post.boosts —— 此前只写本地
   /// state,弹幕模式下自己刚发的 boost 直接不可见。
-  void _syncBoostToProvider(
-    void Function(TopicDetailNotifier notifier) apply,
-  ) {
+  void _syncBoostToProvider(void Function(TopicDetailNotifier notifier) apply) {
     final params = TopicDetailNotifier.activeParamsFor(widget.topicId);
     if (params == null) return;
     try {
@@ -318,10 +330,16 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
     // 列表在 footer;监控关闭零开销)
     FrameJankMonitor.noteBuild('pFtr#${widget.post.postNumber}');
     final theme = Theme.of(context);
-    final currentUser = ref.read(currentUserProvider).value;
+    final currentUser = ref.watch(
+      currentUserProvider.select((user) => user.value?.username),
+    );
     final isOwnPost =
-        currentUser != null && currentUser.username == widget.post.username;
+        currentUser != null && currentUser == widget.post.username;
     final isGuest = currentUser == null;
+    final settings = PreloadedDataService().siteSettingsSync;
+    final retortEnabled = settings?['retort_enabled'] != false;
+    final canRetort = retortEnabled && !isGuest && widget.post.canRetort;
+    final tolerance = settings?['retort_withdraw_tolerance'] as int?;
 
     return Padding(
       padding: widget.padding,
@@ -350,22 +368,50 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
             ),
           ],
           const SizedBox(height: 12),
+          if (retortEnabled && _retorts.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final retort in _retorts)
+                  FilterChip(
+                    tooltip: retort.emoji,
+                    selected: retort.mine,
+                    showCheckmark: false,
+                    avatar: Image(
+                      image: emojiImageProvider(
+                        EmojiHandler().getEmojiUrl(retort.emoji),
+                      ),
+                      width: 18,
+                      height: 18,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.emoji_emotions_outlined, size: 18),
+                    ),
+                    label: Text('${retort.count}'),
+                    onSelected:
+                        canRetort &&
+                            !_isRetorting &&
+                            retort.canToggleAt(DateTime.now(), tolerance)
+                        ? (_) =>
+                              _changeRetort(retort.emoji, withdraw: retort.mine)
+                        : null,
+                  ),
+              ],
+            ),
           PostActionBar(
             post: widget.post,
             isGuest: isGuest,
             isOwnPost: isOwnPost,
             isLiking: _isLiking,
-            reactions: _reactions,
-            currentUserReaction: _currentUserReaction,
-            likeButtonKey: _likeButtonKey,
+            like: _like,
             replies: _replies,
             isLoadingRepliesNotifier: _isLoadingRepliesNotifier,
             showRepliesNotifier: _showRepliesNotifier,
             hideRepliesButton: widget.hideRepliesButton,
             onToggleLike: _toggleLike,
-            onReactionSelected: _toggleReaction,
-            onShowReactionUsers: (reactionId) =>
-                _showReactionUsers(context, reactionId: reactionId),
+            onToggleLikeUsers: () =>
+                setState(() => _showLikeUsers = !_showLikeUsers),
+            canRetort: canRetort,
+            onPickRetort: _isRetorting ? null : _pickRetort,
             onReply: widget.onReply == null ? null : () => widget.onReply!(),
             onShowMoreMenu: () => _showMoreMenu(context, theme),
             onToggleReplies: _toggleReplies,
@@ -384,6 +430,11 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
                   )
                 : null,
           ),
+          if (_showLikeUsers && !isGuest && _like.count > 0)
+            PostLikeUsers(
+              key: ValueKey((widget.post.id, _like.count, _like.acted)),
+              postId: widget.post.id,
+            ),
           // 问答话题:评论区(官方语义——问题帖与顶层答案帖下方,
           // 评论代替对答案的追问;含点赞/加载更多/添加评论)
           if (widget.isPostVotingTopic &&

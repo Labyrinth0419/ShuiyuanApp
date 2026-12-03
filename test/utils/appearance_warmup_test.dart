@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/providers/theme_provider.dart';
-import 'package:fluxdo/theme/app_palettes.dart';
-import 'package:fluxdo/utils/appearance_warmup.dart';
-import 'package:fluxdo/utils/seed_color_scheme.dart';
+import 'package:shuiyuanapp/providers/theme_provider.dart';
+import 'package:shuiyuanapp/theme/app_palettes.dart';
+import 'package:shuiyuanapp/utils/appearance_warmup.dart';
+import 'package:shuiyuanapp/utils/seed_color_scheme.dart';
 
 void main() {
   testWidgets('预热覆盖外观页首帧用到的全部配色组合', (tester) async {

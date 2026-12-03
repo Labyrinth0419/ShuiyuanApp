@@ -13,10 +13,6 @@ enum ProfileStatType {
   recentTimeRead,
   bookmarkCount,
   topicsEntered,
-  // connect.linux.do 独有字段
-  topicsRepliedTo,
-  likesReceivedDays,
-  likesReceivedUsers,
 }
 
 /// 布局模式
@@ -25,7 +21,6 @@ enum StatsLayoutMode { grid, scroll }
 /// 数据源
 enum StatsDataSource {
   summary,   // 全量（Summary API）
-  connect,   // 信任等级周期（connect.linux.do）
 }
 
 /// 各数据源支持的统计项
@@ -41,16 +36,6 @@ const Map<StatsDataSource, Set<ProfileStatType>> supportedStatsPerSource = {
     ProfileStatType.recentTimeRead,
     ProfileStatType.bookmarkCount,
     ProfileStatType.topicsEntered,
-  },
-  StatsDataSource.connect: {
-    ProfileStatType.daysVisited,
-    ProfileStatType.postsReadCount,
-    ProfileStatType.likesReceived,
-    ProfileStatType.likesGiven,
-    ProfileStatType.topicsEntered,
-    ProfileStatType.topicsRepliedTo,
-    ProfileStatType.likesReceivedDays,
-    ProfileStatType.likesReceivedUsers,
   },
 };
 
@@ -102,11 +87,11 @@ class ProfileStatsConfig {
   factory ProfileStatsConfig.fromJson(Map<String, dynamic> json) {
     return ProfileStatsConfig(
       enabledStats: (json['enabledStats'] as List<dynamic>?)
-          ?.map((e) => ProfileStatType.values.firstWhere(
-                (v) => v.name == e,
-                orElse: () => ProfileStatType.daysVisited,
-              ))
-          .toList() ?? const [
+          ?.whereType<String>()
+          .map((name) => ProfileStatType.values
+              .where((stat) => stat.name == name).firstOrNull)
+          .whereType<ProfileStatType>()
+          .toSet().toList() ?? const [
         ProfileStatType.daysVisited,
         ProfileStatType.postsReadCount,
         ProfileStatType.likesReceived,

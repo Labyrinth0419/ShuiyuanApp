@@ -14,7 +14,7 @@ class CsrfTokenService {
   factory CsrfTokenService() => _instance;
   CsrfTokenService._internal();
 
-  static const String _csrfTokenKey = 'linux_do_csrf_token';
+  static const String _csrfTokenKey = 'shuiyuan_csrf_token';
 
   final ResilientSecureStorage _storage = ResilientSecureStorage();
 

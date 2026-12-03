@@ -4,6 +4,8 @@ import '../l10n/s.dart';
 import '../utils/time_utils.dart';
 import '../utils/url_helper.dart';
 import '../utils/bookmark_name_utils.dart';
+import '../plugins/plugin_context.dart';
+import '../plugins/plugin_registry.dart';
 import 'pending_post.dart';
 import 'user.dart';
 
@@ -751,6 +753,34 @@ class PostNotice {
   }
 }
 
+typedef NativePostLike = ({int count, bool acted, bool canToggle});
+
+Map<String, dynamic>? _likeAction(List<dynamic>? summary) => summary
+    ?.whereType<Map<String, dynamic>>()
+    .where((action) => action['id'] == 2)
+    .firstOrNull;
+
+typedef PostRetort = ({String emoji, int count, bool mine, DateTime? updatedAt});
+
+List<PostRetort> parsePostRetorts(Map<String, dynamic> json) {
+  final mine = {
+    for (final item in (json['my_retorts'] as List? ?? const []).whereType<Map>())
+      item['emoji'] as String: TimeUtils.parseUtcTime(item['updated_at'] as String?),
+  };
+  return [
+    for (final group in (json['retorts'] as List? ?? const []).whereType<Map>())
+      if ((group['usernames'] as List?)?.isNotEmpty == true)
+        (emoji: group['emoji'] as String, count: (group['usernames'] as List).length,
+         mine: mine.containsKey(group['emoji']), updatedAt: mine[group['emoji']]),
+  ];
+}
+
+extension PostRetortPermissions on PostRetort {
+  bool canToggleAt(DateTime now, int? toleranceSeconds) => !mine ||
+      updatedAt == null || toleranceSeconds == null ||
+      now.difference(updatedAt!) <= Duration(seconds: toleranceSeconds);
+}
+
 class Post {
   final int id;
   final String? name;
@@ -777,6 +807,8 @@ class Post {
   final DateTime? bookmarkReminderAt; // 书签提醒时间
   final bool read; // 是否已读
   final List<dynamic>? actionsSummary;
+  final bool canRetort;
+  final List<PostRetort> retorts;
   final List<LinkCount>? linkCounts; // 链接点击统计
   final List<PostReaction>? reactions; // 回应/表情
   final PostReaction? currentUserReaction; // 当前用户的回应
@@ -930,6 +962,8 @@ class Post {
     this.bookmarkReminderAt,
     this.read = false,
     this.actionsSummary,
+    this.canRetort = false,
+    this.retorts = const [],
     this.linkCounts,
     this.reactions,
     this.currentUserReaction,
@@ -995,7 +1029,14 @@ class Post {
       username: json['username'] as String? ?? 'Unknown',
       avatarTemplate: json['avatar_template'] as String? ?? '',
       animatedAvatar: json['animated_avatar'] as String?,
-      cooked: json['cooked'] as String? ?? '',
+      cooked: PluginRegistry.transformPostContent(
+        json['cooked'] as String? ?? '',
+        PostContentContext(
+          postId: json['id'] as int,
+          topicId: json['topic_id'] as int?,
+          username: json['username'] as String? ?? '',
+        ),
+      ),
       postNumber: json['post_number'] as int? ?? 0,
       postType: json['post_type'] as int? ?? 1,
       updatedAt:
@@ -1004,7 +1045,8 @@ class Post {
       createdAt:
           TimeUtils.parseUtcTime(json['created_at'] as String?) ??
           DateTime.now(),
-      likeCount: json['like_count'] as int? ?? 0,
+      likeCount: _likeAction(json['actions_summary'] as List?)?['count'] as int? ??
+          json['like_count'] as int? ?? 0,
       replyCount: json['reply_count'] as int? ?? 0,
       replyToPostNumber: json['reply_to_post_number'] as int? ?? 0,
       replyToUser: json['reply_to_user'] != null
@@ -1023,6 +1065,8 @@ class Post {
           : null,
       read: json['read'] as bool? ?? false,
       actionsSummary: json['actions_summary'] as List<dynamic>?,
+      canRetort: json['can_retort'] == true,
+      retorts: parsePostRetorts(json),
       linkCounts: (json['link_counts'] as List<dynamic>?)
           ?.map((e) => LinkCount.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -1137,6 +1181,18 @@ class Post {
     return UrlHelper.resolveUrlWithCdn(template);
   }
 
+  NativePostLike get nativeLike {
+    final action = _likeAction(actionsSummary);
+    final acted = action?['acted'] == true;
+    return (count: likeCount, acted: acted,
+        canToggle: action?[acted ? 'can_undo' : 'can_act'] == true);
+  }
+
+  Post withActionsSummary(List<dynamic> summary) => copyWith(
+    actionsSummary: summary,
+    likeCount: _likeAction(summary)?['count'] as int? ?? 0,
+  );
+
   /// 帖子是否已被删除
   bool get isDeleted => deletedAt != null;
 
@@ -1158,7 +1214,9 @@ class Post {
       other is Post &&
           id == other.id &&
           cooked == other.cooked &&
-          likeCount == other.likeCount &&
+          nativeLike == other.nativeLike &&
+          canRetort == other.canRetort &&
+          listEquals(retorts, other.retorts) &&
           replyCount == other.replyCount &&
           bookmarked == other.bookmarked &&
           bookmarkId == other.bookmarkId &&
@@ -1228,6 +1286,8 @@ class Post {
     bool clearBookmarkReminderAt = false,
     bool? read,
     List<dynamic>? actionsSummary,
+    bool? canRetort,
+    List<PostRetort>? retorts,
     List<LinkCount>? linkCounts,
     List<PostReaction>? reactions,
     PostReaction? currentUserReaction,
@@ -1319,6 +1379,8 @@ class Post {
           : (bookmarkReminderAt ?? this.bookmarkReminderAt),
       read: read ?? this.read,
       actionsSummary: actionsSummary ?? this.actionsSummary,
+      canRetort: canRetort ?? this.canRetort,
+      retorts: retorts ?? this.retorts,
       linkCounts: linkCounts ?? this.linkCounts,
       reactions: reactions ?? this.reactions,
       currentUserReaction: clearCurrentUserReaction

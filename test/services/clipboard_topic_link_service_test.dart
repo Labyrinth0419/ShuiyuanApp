@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/clipboard_topic_link_service.dart';
+import 'package:shuiyuanapp/services/clipboard_topic_link_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -17,12 +17,12 @@ void main() {
   group('ClipboardTopicLinkService.findFirstTopicLink', () {
     test('识别支持的话题链接格式', () {
       final cases = <String, String>{
-        'https://linux.do/t/123': 'https://linux.do/t/123',
-        'https://linux.do/t/123/5': 'https://linux.do/t/123/5',
-        'https://linux.do/t/topic-slug/123':
-            'https://linux.do/t/topic-slug/123',
-        'https://linux.do/t/topic-slug/123/5':
-            'https://linux.do/t/topic-slug/123/5',
+        'https://shuiyuan.sjtu.edu.cn/t/123': 'https://shuiyuan.sjtu.edu.cn/t/123',
+        'https://shuiyuan.sjtu.edu.cn/t/123/5': 'https://shuiyuan.sjtu.edu.cn/t/123/5',
+        'https://shuiyuan.sjtu.edu.cn/t/topic-slug/123':
+            'https://shuiyuan.sjtu.edu.cn/t/topic-slug/123',
+        'https://shuiyuan.sjtu.edu.cn/t/topic-slug/123/5':
+            'https://shuiyuan.sjtu.edu.cn/t/topic-slug/123/5',
       };
 
       for (final entry in cases.entries) {
@@ -36,50 +36,50 @@ void main() {
 
     test('从任意文本中提取第一个有效话题链接', () {
       final candidate = service.findFirstTopicLink(
-        '先忽略 https://linux.do/u/user，再打开 https://linux.do/t/first/101 和 https://linux.do/t/second/202',
+        '先忽略 https://shuiyuan.sjtu.edu.cn/u/user，再打开 https://shuiyuan.sjtu.edu.cn/t/first/101 和 https://shuiyuan.sjtu.edu.cn/t/second/202',
       );
 
       expect(candidate, isNotNull);
-      expect(candidate!.normalizedUrl, 'https://linux.do/t/first/101');
+      expect(candidate!.normalizedUrl, 'https://shuiyuan.sjtu.edu.cn/t/first/101');
     });
 
     test('保留 query 和 fragment，并统一 scheme 与 host 大小写', () {
       final candidate = service.findFirstTopicLink(
-        '看看 HTTPS://WWW.LINUX.DO:443/t/topic-slug/123/5?foo=Bar#post_5.',
+        '看看 HTTPS://SHUIYUAN.SJTU.EDU.CN:443/t/topic-slug/123/5?foo=Bar#post_5.',
       );
 
       expect(candidate, isNotNull);
       expect(
         candidate!.normalizedUrl,
-        'https://www.linux.do/t/topic-slug/123/5?foo=Bar#post_5',
+        'https://shuiyuan.sjtu.edu.cn/t/topic-slug/123/5?foo=Bar#post_5',
       );
     });
 
-    test('支持无 scheme 的 linux.do 链接', () {
-      final candidate = service.findFirstTopicLink('linux.do/t/123、');
+    test('支持无 scheme 的 shuiyuan.sjtu.edu.cn 链接', () {
+      final candidate = service.findFirstTopicLink('shuiyuan.sjtu.edu.cn/t/123、');
 
       expect(candidate, isNotNull);
-      expect(candidate!.normalizedUrl, 'https://linux.do/t/123');
+      expect(candidate!.normalizedUrl, 'https://shuiyuan.sjtu.edu.cn/t/123');
     });
 
-    test('用户页、登录链接、普通页面、非 linux.do 域名不触发', () {
+    test('用户页、登录链接、普通页面、非 shuiyuan.sjtu.edu.cn 域名不触发', () {
       final invalidTexts = <String>[
-        'https://linux.do/u/user',
-        'https://linux.do/session/email-login/token',
-        'https://linux.do/latest',
+        'https://shuiyuan.sjtu.edu.cn/u/user',
+        'https://shuiyuan.sjtu.edu.cn/session/email-login/token',
+        'https://shuiyuan.sjtu.edu.cn/latest',
         'https://example.com/t/123',
-        'https://notlinux.do/t/123',
-        'https://meta.linux.do/t/123',
-        'https://example.com/linux.do/t/123',
-        'https://example.com/?next=https://linux.do/t/123',
-        'https://example.com/?a=1&next=https://linux.do/t/123',
-        'https://example.com/?next=(https://linux.do/t/123)',
-        'https://example.com/?next=foo:https://linux.do/t/123',
-        'mailto:linux.do/t/123',
-        'foo:linux.do/t/123/5',
-        'https://linux.do/t/topic-slug',
-        'https://linux.do/t/123/not-post-number',
-        'https://linux.do/t/topic-slug/123/not-post-number',
+        'https://notshuiyuan.sjtu.edu.cn/t/123',
+        'https://meta.shuiyuan.sjtu.edu.cn/t/123',
+        'https://example.com/shuiyuan.sjtu.edu.cn/t/123',
+        'https://example.com/?next=https://shuiyuan.sjtu.edu.cn/t/123',
+        'https://example.com/?a=1&next=https://shuiyuan.sjtu.edu.cn/t/123',
+        'https://example.com/?next=(https://shuiyuan.sjtu.edu.cn/t/123)',
+        'https://example.com/?next=foo:https://shuiyuan.sjtu.edu.cn/t/123',
+        'mailto:shuiyuan.sjtu.edu.cn/t/123',
+        'foo:shuiyuan.sjtu.edu.cn/t/123/5',
+        'https://shuiyuan.sjtu.edu.cn/t/topic-slug',
+        'https://shuiyuan.sjtu.edu.cn/t/123/not-post-number',
+        'https://shuiyuan.sjtu.edu.cn/t/topic-slug/123/not-post-number',
       ];
 
       for (final text in invalidTexts) {
@@ -95,7 +95,7 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
             if (call.method == 'Clipboard.getData') {
               readCount++;
-              return <String, dynamic>{'text': 'https://linux.do/t/123'};
+              return <String, dynamic>{'text': 'https://shuiyuan.sjtu.edu.cn/t/123'};
             }
             return null;
           });
@@ -110,7 +110,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
             if (call.method == 'Clipboard.getData') {
-              return <String, dynamic>{'text': 'https://linux.do:443/t/123'};
+              return <String, dynamic>{'text': 'https://shuiyuan.sjtu.edu.cn:443/t/123'};
             }
             return null;
           });
@@ -119,7 +119,7 @@ void main() {
       final second = await service.checkClipboard(enabled: true);
 
       expect(first, isNotNull);
-      expect(first!.normalizedUrl, 'https://linux.do/t/123');
+      expect(first!.normalizedUrl, 'https://shuiyuan.sjtu.edu.cn/t/123');
       expect(second, isNotNull);
       expect(second!.normalizedHash, first.normalizedHash);
     });
@@ -128,7 +128,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
             if (call.method == 'Clipboard.getData') {
-              return <String, dynamic>{'text': 'https://linux.do:443/t/123'};
+              return <String, dynamic>{'text': 'https://shuiyuan.sjtu.edu.cn:443/t/123'};
             }
             return null;
           });
@@ -139,18 +139,18 @@ void main() {
 
       final second = await service.checkClipboard(enabled: true);
 
-      expect(first.normalizedUrl, 'https://linux.do/t/123');
+      expect(first.normalizedUrl, 'https://shuiyuan.sjtu.edu.cn/t/123');
       expect(second, isNull);
     });
 
     test('传入已持久化的 hash 时不重复返回同一链接', () async {
-      final known = service.findFirstTopicLink('https://linux.do/t/123');
+      final known = service.findFirstTopicLink('https://shuiyuan.sjtu.edu.cn/t/123');
       expect(known, isNotNull);
 
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
             if (call.method == 'Clipboard.getData') {
-              return <String, dynamic>{'text': 'https://linux.do:443/t/123'};
+              return <String, dynamic>{'text': 'https://shuiyuan.sjtu.edu.cn:443/t/123'};
             }
             return null;
           });
@@ -166,7 +166,7 @@ void main() {
     test('标记已提示时写入持久化 hash', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
-      final candidate = service.findFirstTopicLink('https://linux.do/t/123');
+      final candidate = service.findFirstTopicLink('https://shuiyuan.sjtu.edu.cn/t/123');
       expect(candidate, isNotNull);
 
       await service.markPrompted(candidate!, prefs: prefs);

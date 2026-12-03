@@ -7,7 +7,7 @@ on:
       - main
     paths:
       - '.github/workflows/flatpak-wpe-layer.yaml'
-      - 'flatpak/com.github.lingyan000.fluxdo.wpe-layer.yml'
+      - 'flatpak/com.github.labyrinth0419.shuiyuanapp.wpe-layer.yml'
       - 'flatpak/wpe-layer.version'
       - 'scripts/ci/flatpak/package_wpe_layer.sh'
 
@@ -42,7 +42,7 @@ jobs:
             --ccache \
             --verbose \
             flatpak_wpe_layer \
-            flatpak/com.github.lingyan000.fluxdo.wpe-layer.yml
+            flatpak/com.github.labyrinth0419.shuiyuanapp.wpe-layer.yml
 
       - name: Package WPE layer
         run: |

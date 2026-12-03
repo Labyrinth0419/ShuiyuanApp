@@ -11,7 +11,7 @@ class TopicPluginContext {
 
   /// 话题详情接口返回的原始 JSON（`/t/{id}.json` 顶层对象）
   ///
-  /// 插件从中读取自己关心的非标准字段，例如 linux.do 的 `reply_cost`。
+  /// 插件自行解析站点扩展字段，不要求核心模型认识每种插件。
   final Map<String, dynamic> topicJson;
 
   const TopicPluginContext({
@@ -111,4 +111,30 @@ class ReplySubmitContext {
     required this.isEditing,
     required this.isPrivateMessage,
   });
+}
+
+/// 正文展示 hook 的最小上下文，不含 HTTP 客户端与认证状态。
+@immutable
+class PostContentContext {
+  final int postId;
+  final int? topicId;
+  final String username;
+
+  const PostContentContext({
+    required this.postId,
+    this.topicId,
+    required this.username,
+  });
+}
+
+/// 导航 hook 可取消或改写内容链接，但不能跳过核心安全策略。
+@immutable
+class LinkNavigationContext {
+  final BuildContext context;
+  final String url;
+
+  const LinkNavigationContext({required this.context, required this.url});
+
+  LinkNavigationContext withUrl(String value) =>
+      LinkNavigationContext(context: context, url: value);
 }

@@ -8,17 +8,17 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/models/draft.dart';
+import 'package:shuiyuanapp/models/draft.dart';
 
 void main() {
-  // linux.do/drafts.json?offset=0&limit=30 实际返回的一行
+  // shuiyuan.sjtu.edu.cn/drafts.json?offset=0&limit=30 实际返回的一行
   const rawPmReply = '''
 {
   "excerpt": "aaaaaaaaaaaaa",
   "created_at": "2026-07-20T11:35:47.259Z",
   "draft_key": "topic_2612595",
   "sequence": 577,
-  "avatar_template": "/user_avatar/linux.do/is_hp/{size}/836735_2.png",
+  "avatar_template": "/user_avatar/shuiyuan.sjtu.edu.cn/is_hp/{size}/836735_2.png",
   "data": "{\\"reply\\":\\"aaaaaaaaaaaaa\\",\\"action\\":\\"reply\\",\\"categoryId\\":null,\\"tags\\":[],\\"archetypeId\\":\\"regular\\",\\"composerTime\\":2911,\\"typingTime\\":400}",
   "topic_id": 2612595,
   "username": "is_hp",

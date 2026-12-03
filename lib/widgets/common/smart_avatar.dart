@@ -32,9 +32,9 @@ class SmartAvatar extends StatefulWidget {
   State<SmartAvatar> createState() => _SmartAvatarState();
 }
 
-/// linux.do 站点定制:该账号头像方形化(站点主题 CSS 规则:
-/// `img.avatar[src^=".../user_avatar/linux.do/neo/"]{border-radius:10% !important}`,
-/// 只精确针对这一个用户名,不是站点级/AI persona 通用规则)。
+/// 预留站点头像形状判断，水源默认不对用户名做特殊处理。
+
+
 /// 头像 URL 路径本身带用户名(`/user_avatar/<site>/<username>/...`),
 /// 不需要额外传 username 参数,直接从 URL 判断即可对齐。
 ///
@@ -43,7 +43,7 @@ class SmartAvatar extends StatefulWidget {
 /// 容器)都得调这个同一份判断，不然会出现"图是方的、外层裁切/边框还是圆
 /// 的"这种两层对不上的错位。
 final RegExp _avatarUsernamePattern = RegExp(r'/user_avatar/[^/]+/([^/]+)/');
-const Set<String> _squareAvatarUsernames = {'neo'};
+const Set<String> _squareAvatarUsernames = {};
 
 bool isSquareAvatarUrl(String? url) {
   if (url == null || url.isEmpty) return false;

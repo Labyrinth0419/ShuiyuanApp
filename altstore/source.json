@@ -1,13 +1,13 @@
 {
-  "name": "FluxDO Source",
-  "identifier": "com.github.lingyan000.fluxdo.AltStore",
+  "name": "水源社区客户端源",
+  "identifier": "com.github.labyrinth0419.shuiyuanapp.AltStore",
   "apps": [
     {
-      "name": "FluxDO",
-      "bundleIdentifier": "com.github.lingyan000.fluxdo",
-      "developerName": "lingyan000",
-      "localizedDescription": "A third-party client for LINUX DO community.",
-      "iconURL": "https://lingyan000.github.io/fluxdo/icon.png",
+      "name": "水源社区",
+      "bundleIdentifier": "com.github.labyrinth0419.shuiyuanapp",
+      "developerName": "水源客户端贡献者",
+      "localizedDescription": "水源社区的非官方 Flutter 客户端。",
+      "iconURL": "https://shuiyuan.s3.jcloud.sjtu.edu.cn/original/4X/3/6/7/367cb152ca2cc40f1cf3e7ede4ff8069727167cc.png",
       "versions": []
     }
   ]

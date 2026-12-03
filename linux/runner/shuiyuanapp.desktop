@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=水源社区
+Comment=水源社区非官方客户端
+Exec=shuiyuanapp %u
+Icon=shuiyuanapp
+Terminal=false
+Type=Application
+Categories=Network;
+MimeType=x-scheme-handler/shuiyuanapp;x-scheme-handler/discourse;x-scheme-handler/https;
+StartupWMClass=shuiyuanapp

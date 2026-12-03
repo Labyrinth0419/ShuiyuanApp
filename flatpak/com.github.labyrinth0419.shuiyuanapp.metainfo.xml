@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.github.labyrinth0419.shuiyuanapp</id>
+  <name>水源社区</name>
+  <summary>水源社区 client built with Flutter</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <launchable type="desktop-id">com.github.labyrinth0419.shuiyuanapp.desktop</launchable>
+  <description>
+    <p>水源社区的非官方 Flutter 桌面客户端。</p>
+  </description>
+  <url type="homepage">https://shuiyuan.sjtu.edu.cn/</url>
+
+  <content_rating type="oars-1.1"/>
+  <developer id="com.github.lingyan000">
+    <name>Lingyan000</name>
+  </developer>
+  <provides>
+    <binary>shuiyuanapp</binary>
+  </provides>
+</component>
