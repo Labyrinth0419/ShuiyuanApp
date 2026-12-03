@@ -219,7 +219,6 @@ python3 \
   "lib/main.dart" \
   "${SOURCE_TREE_ROOT}/linux/flutter/ephemeral/generated_config.cmake"
 
-dart tool/project_tasks.dart native:prepare linux --release
 CC="${LINUX_CC}" CXX="${LINUX_CXX}" cmake \
   -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \

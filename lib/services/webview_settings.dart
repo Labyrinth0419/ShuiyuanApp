@@ -10,7 +10,6 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../constants.dart';
 import 'eruda_settings_service.dart';
 import 'log/log_writer.dart';
-import 'network/doh/network_settings_service.dart';
 
 /// WebView 配置工具类
 /// 区分 Headless（后台同步）和 Visible（用户可见页面）两种场景
@@ -86,23 +85,7 @@ class WebViewSettings {
     return _JsonScrollListener(getController: getController, child: child);
   }
 
-  /// Gateway 模式下 WebView 的 SSL 信任回调
-  ///
-  /// 代理做 MITM 时会用自签 CA 签发证书，WKWebView/WebView 不信任它。
-  /// 仅在本地代理网关模式运行时放行，其他情况走系统默认验证。
-  static Future<ServerTrustAuthResponse?> handleServerTrustAuthRequest(
-    URLAuthenticationChallenge challenge,
-  ) async {
-    // Android/macOS: gateway MITM 模式下放行代理 CA 证书。
-    // iOS: 使用隧道模式（非 MITM），不会触发代理 CA 信任问题。
-    if (NetworkSettingsService.instance.isGatewayMode) {
-      return ServerTrustAuthResponse(
-        action: ServerTrustAuthResponseAction.PROCEED,
-      );
-    }
-    return null;
-  }
-
+  // 未提供证书放行回调；WebView 使用系统默认 TLS 校验。
   /// Headless WebView 配置（后台同步用，轻量）
   /// 用于 CsrfTokenService、WebViewHttpAdapter、会话 bootstrap 等
   static InAppWebViewSettings get headless => InAppWebViewSettings(
@@ -136,32 +119,6 @@ class WebViewSettings {
     supportZoom: false,
 
     // 安全相关
-    thirdPartyCookiesEnabled: true,
-  );
-
-  /// Headless WebView 配置（CF/Turnstile 用）。
-  ///
-  /// CF 相关页面更看重浏览器环境接近默认行为，因此这里不禁图片、也不强制
-  /// LOAD_CACHE_ELSE_NETWORK；资源占用主要交给 WebView2 memory target 处理。
-  static InAppWebViewSettings get headlessCf => InAppWebViewSettings(
-    javaScriptEnabled: true,
-    sharedCookiesEnabled: true,
-    userAgent: AppConstants.webViewUserAgentOverride,
-
-    // 这些开关只影响 WebView 插件回调，不改变页面可见能力。
-    useShouldOverrideUrlLoading: false,
-    useShouldInterceptRequest: false,
-    useOnLoadResource: false,
-    useOnDownloadStart: false,
-
-    transparentBackground: true,
-    disableContextMenu: true,
-    verticalScrollBarEnabled: false,
-    horizontalScrollBarEnabled: false,
-    disableVerticalScroll: true,
-    disableHorizontalScroll: true,
-    supportZoom: false,
-
     thirdPartyCookiesEnabled: true,
   );
 

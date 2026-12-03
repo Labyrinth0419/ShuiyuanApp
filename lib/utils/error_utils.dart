@@ -56,26 +56,10 @@ class ErrorUtils {
         isNetworkError: true,
       );
     }
-    if (error is CfChallengeException) {
-      // CF 验证有专门的"立即验证"入口,不再叠加网络设置按钮.
-      return ErrorInfo(
-        icon: Symbols.shield_rounded,
-        title: S.current.error_securityChallenge,
-        message: _cfChallengeMessage(error),
-      );
-    }
-
     // Dio 异常
     if (error is DioException) {
       // 检查内嵌的自定义异常（如 CfChallengeException 通过 handler.reject 包装）
       final innerError = error.error;
-      if (innerError is CfChallengeException) {
-        return ErrorInfo(
-          icon: Symbols.shield_rounded,
-          title: S.current.error_securityChallenge,
-          message: _cfChallengeMessage(innerError),
-        );
-      }
       if (innerError is RateLimitException) {
         return ErrorInfo(
           icon: Symbols.speed_rounded,
@@ -151,11 +135,6 @@ class ErrorUtils {
   /// 获取用户友好的错误消息
   static String getFriendlyMessage(Object? error) {
     return getErrorInfo(error).message;
-  }
-
-  static String _cfChallengeMessage(CfChallengeException error) {
-    if (error.inCooldown) return S.current.cf_dataBlockedByChallenge;
-    return error.toString();
   }
 
   /// 获取完整的错误详情（用于调试）

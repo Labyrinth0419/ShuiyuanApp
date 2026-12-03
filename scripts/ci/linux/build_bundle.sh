@@ -59,9 +59,6 @@ export PATH="${HOME}/.cargo/bin:${FLUTTER_ROOT}/bin:${FLUTTER_ROOT}/bin/cache/da
 echo "==> Configuring git safe directories"
 git config --global --add safe.directory "${FLUTTER_ROOT}"
 git config --global --add safe.directory "${PROJECT_ROOT}"
-if [[ -d "${PROJECT_ROOT}/core/doh_proxy/.git" ]]; then
-  git config --global --add safe.directory "${PROJECT_ROOT}/core/doh_proxy"
-fi
 
 echo "==> Toolchain versions"
 flutter --version
@@ -81,7 +78,6 @@ echo "==> Generating l10n"
 dart tool/gen_l10n.dart
 
 bash "${SCRIPT_DIR}/patch_plugins.sh"
-dart tool/project_tasks.dart native:prepare linux --release
 
 echo "==> Building Linux bundle"
 CC=gcc CXX=g++ flutter build linux --release

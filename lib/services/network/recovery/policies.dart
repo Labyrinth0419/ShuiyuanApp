@@ -8,14 +8,6 @@ import 'retry_after.dart';
 
 /// 限流(429)恢复策略。
 ///
-/// CF 的速率限制规则配 managed_challenge 时会返回
-/// `429 + cf-mitigated: challenge` —— 那是挑战不是限流。能走到本策略的 429
-/// 才是真正的服务端限流。
-///
-/// 分界靠 [isChallengeResponse] 钩子:命中即放行,交给 CfChallengeInterceptor。
-/// 那条链**刻意留在恢复层之外**(它的重试后处置要换传输方式再放、失败还要
-/// 回滚副作用,超出 [RecoveryDecision] 的表达力),详见该类的文档注释。
-///
 /// 决策:
 /// - 服务端给出了可接受的等待时长 → 延迟后重放;
 /// - 等待过长(超过 [maxWaitSeconds])或没给时长 → 不重放,包装成
@@ -23,17 +15,11 @@ import 'retry_after.dart';
 class RateLimitPolicy implements RecoveryPolicy {
   const RateLimitPolicy({
     this.maxWaitSeconds = 30,
-    this.isChallengeResponse,
   });
 
   /// 愿意自动等待的上限。超过则交回业务层。
   final int maxWaitSeconds;
 
-  /// 判定"这个 429 其实是 CF 挑战"的钩子。
-  ///
-  /// 注入而非直接依赖 CfChallengeService,是为了让策略可单测,
-  /// 同时避免恢复层反向依赖 CF 那一大坨 UI 代码。
-  final bool Function(Response<dynamic>? response)? isChallengeResponse;
 
   @override
   String get name => 'rate-limit';
@@ -41,12 +27,7 @@ class RateLimitPolicy implements RecoveryPolicy {
   @override
   bool canHandle(AttemptOutcome outcome) {
     if (outcome.isSuccess) return false;
-    if (outcome.statusCode != 429) return false;
-    // 挑战型 429 不归本策略
-    if (isChallengeResponse?.call(outcome.error!.response) == true) {
-      return false;
-    }
-    return true;
+    return outcome.statusCode == 429;
   }
 
   @override

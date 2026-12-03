@@ -58,6 +58,14 @@ void main() {
     expect(spec.requestTag, 'csrf-refresh');
   });
 
+  test('访问认证域不发送论坛 CSRF，即使前一个请求已带上该头', () async {
+    service.setCsrfToken('forum-token');
+    final r = await dio.get('https://jaccount.sjtu.edu.cn/login',
+        options: Options(headers: {'X-CSRF-Token': 'forum-token'}));
+    expect(r.requestOptions.headers.containsKey('X-CSRF-Token'), isFalse);
+    expect(adapter.csrfCallCount, 0);
+  });
+
   test('并发刷新合流为一次请求(单飞)', () async {
     await Future.wait([
       service.updateCsrfToken(),

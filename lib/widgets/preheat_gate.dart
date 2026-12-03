@@ -9,7 +9,6 @@ import '../pages/about_page.dart';
 import '../pages/login_page.dart';
 import '../services/preloaded_data_service.dart';
 import '../pages/network_settings_page/network_settings_page.dart';
-import '../services/browser_trust_coordinator.dart';
 import '../services/discourse/discourse_service.dart';
 import '../services/emoji_handler.dart';
 import '../services/log/log_writer.dart';
@@ -36,9 +35,7 @@ class PreheatGate extends StatefulWidget {
   static Widget _loginPage(BuildContext context) => const LoginPage();
 
   static Future<void> _prepareHome() async {
-    await BrowserTrustCoordinator.instance.ensurePreloaded(
-      reason: 'preheat_gate',
-    );
+    await PreloadedDataService().ensureLoaded();
     DiscourseService().getEnabledReactions();
     EmojiHandler().init();
   }
@@ -115,10 +112,6 @@ class _PreheatGateState extends State<PreheatGate> {
     return FutureBuilder<void>(
       future: _loadFuture,
       builder: (context, snapshot) {
-        // 无论加载状态如何，都设置 context
-        // 避免 CF 验证等待 context 而 context 等待加载完成导致的死锁
-        BrowserTrustCoordinator.instance.setNavigatorContext(context);
-
         Widget currentWidget;
         if (!_skipped && snapshot.connectionState != ConnectionState.done) {
           currentWidget = _PreheatLoading(

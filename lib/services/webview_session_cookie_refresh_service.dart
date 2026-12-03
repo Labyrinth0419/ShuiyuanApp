@@ -13,18 +13,15 @@ import 'network/cookie/cookie_jar_service.dart';
 class SessionBootstrapResult {
   const SessionBootstrapResult.success()
     : ok = true,
-      cfBlocked = false,
       status = null,
       phase = null;
 
   const SessionBootstrapResult.failure({
-    this.cfBlocked = false,
     this.status,
     this.phase,
   }) : ok = false;
 
   final bool ok;
-  final bool cfBlocked;
   final int? status;
   final String? phase;
 }

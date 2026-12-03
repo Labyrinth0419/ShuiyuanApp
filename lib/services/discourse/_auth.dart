@@ -369,16 +369,6 @@ mixin _AuthMixin on _DiscourseServiceBase {
       return true;
     }
 
-    // probe 前同步 cf_clearance，避免 CF 验证态落后导致 probe 不确定。
-    try {
-      await BoundarySyncService.instance.syncFromWebView(
-        cookieNames: {'cf_clearance'},
-        requestGeneration: requestGeneration,
-      );
-    } catch (e) {
-      debugPrint('[Auth] probe 前 cf_clearance 同步失败: $e');
-    }
-
     final probeJarTToken = await _cookieJar.getTToken();
     LogWriter.instance.write({
       'timestamp': DateTime.now().toIso8601String(),
@@ -879,7 +869,6 @@ mixin _AuthMixin on _DiscourseServiceBase {
             'skipAuthCheck': true,
             'skipCsrf': true,
             'skipSessionStateSync': true,
-            'skipWebViewAdapter': true,
             AppCookieManager.skipCookieManagerExtraKey: true,
             // 候选会话探测带手工 Cookie 头,绝不能被恢复层重放:
             // 重放会清掉这个手工头,让探测失去意义。
@@ -1369,11 +1358,6 @@ mixin _AuthMixin on _DiscourseServiceBase {
     return false;
   }
 
-  /// 设置导航 context
-  void setNavigatorContext(BuildContext context) {
-    _cfChallenge.setContext(context);
-  }
-
   Future<void> _handleAuthInvalid(
     String message, {
     String? source,
@@ -1602,11 +1586,6 @@ mixin _AuthMixin on _DiscourseServiceBase {
 
     // ===== 第二步：主动停止后台 Service =====
     MessageBusService().stopAll();
-    unawaited(CfClearanceRefreshService().stop());
-    WebViewAdapterSettingsService.instance.resetSessionFallback();
-    CfChallengeService().resetSessionCompatibilityDecision();
-    // 在位 cf_clearance 的「被撞」标记随登录会话失效，一并清空
-    CfClearanceAuthority.instance.reset();
 
     // ===== 第三步：调用登出 API（可选，用新的 generation） =====
     //
@@ -1650,13 +1629,9 @@ mixin _AuthMixin on _DiscourseServiceBase {
       // 换账号 = 新浏览器会话,这里复位让下一个会话重新跑一次。
       WebViewSessionCookieRefreshService.instance.resetSessionState();
 
-      // ===== 第五步：清除 Cookie（保留 cf_clearance）=====
+      // ===== 第五步：清除 Cookie=====
       await _cookieSync.reset();
-      final cfClearanceCookie = await _cookieJar.getCfClearanceCookie();
       await _cookieJar.clearAll();
-      if (cfClearanceCookie != null) {
-        await _cookieJar.restoreCfClearance(cfClearanceCookie);
-      }
 
       // ===== 第六步：刷新预加载数据（确保新状态就绪后再广播）=====
       //

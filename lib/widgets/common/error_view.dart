@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:app_icons/app_icons.dart';
 import 'package:flutter/services.dart';
-import 'package:dio/dio.dart';
 
 import '../../l10n/s.dart';
 import '../../pages/network_settings_page/network_settings_page.dart';
-import '../../services/cf_challenge_service.dart';
-import '../../services/network/exceptions/api_exception.dart';
 import '../../services/toast_service.dart';
 import '../../utils/dialog_utils.dart';
 import 'app_bottom_sheet.dart';
@@ -55,7 +52,6 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final errorInfo = ErrorUtils.getErrorInfo(error);
-    final isCfChallengeError = _isCfChallengeError(error);
 
     return Center(
       child: SingleChildScrollView(
@@ -89,7 +85,6 @@ class ErrorView extends StatelessWidget {
                 context,
                 theme: theme,
                 errorInfo: errorInfo,
-                isCfChallengeError: isCfChallengeError,
               ),
             ],
           ),
@@ -102,19 +97,10 @@ class ErrorView extends StatelessWidget {
     BuildContext context, {
     required ThemeData theme,
     required ErrorInfo errorInfo,
-    required bool isCfChallengeError,
   }) {
     final widgets = <Widget>[];
 
-    // 主按钮：CF 验证 / 重试
-    if (isCfChallengeError) {
-      widgets.add(
-        _PrimaryButton(
-          label: context.l10n.cf_manualVerifyAction,
-          onPressed: () => _runManualCfVerify(context),
-        ),
-      );
-    } else if (onRetry != null) {
+    if (onRetry != null) {
       widgets.add(
         _PrimaryButton(
           label: retryLabel ?? context.l10n.common_retry,
@@ -127,12 +113,6 @@ class ErrorView extends StatelessWidget {
     // CF 验证 + 重试 / 网络设置 / 查看详情都收纳到这里，
     // 形成"一个主按钮 + 一排快捷入口"的清爽布局。
     final helperActions = <Widget>[
-      if (isCfChallengeError && onRetry != null)
-        _HelperAction(
-          icon: Symbols.refresh_rounded,
-          label: context.l10n.common_retry,
-          onPressed: onRetry!,
-        ),
       if (errorInfo.isNetworkError)
         _HelperAction(
           icon: Symbols.tune_rounded,
@@ -160,35 +140,6 @@ class ErrorView extends StatelessWidget {
     }
 
     return widgets;
-  }
-
-  bool _isCfChallengeError(Object error) {
-    if (error is CfChallengeException) return true;
-    if (error is DioException && error.error is CfChallengeException) {
-      return true;
-    }
-    return false;
-  }
-
-  Future<void> _runManualCfVerify(BuildContext context) async {
-    final result = await CfChallengeService().showManualVerifyNow(
-      context,
-      true,
-    );
-    if (!context.mounted) return;
-
-    if (result == true) {
-      ToastService.showSuccess(S.current.cfVerify_success);
-      onRetry?.call();
-      return;
-    }
-
-    if (result == false) {
-      ToastService.showError(S.current.cf_verifyIncomplete);
-      return;
-    }
-
-    ToastService.showError(S.current.cf_cannotOpenVerifyPage);
   }
 
   void _openNetworkSettings(BuildContext context) {

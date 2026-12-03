@@ -71,10 +71,6 @@ void main() {
       expect((decision as RecoveryRetry).delay, const Duration(seconds: 8));
     });
 
-    test('挑战型 429 不归本策略(交给 CF 盾处理)', () {
-      final policy = RateLimitPolicy(isChallengeResponse: (_) => true);
-      expect(policy.canHandle(_failure(429)), isFalse);
-    });
 
     test('非 429 不处理', () {
       const policy = RateLimitPolicy();
@@ -231,24 +227,6 @@ void main() {
       expect(adapter.callCount, 1);
     });
 
-    test('策略顺序即归属:前面的策略放行后才轮到后面的', () async {
-      final adapter = _ScriptedAdapter([
-        _Reply(429, '{}', {'retry-after': ['0']}),
-        _Reply(200, '{"ok":true}'),
-      ]);
-      // 挑战判定恒真 → RateLimitPolicy 放行;TransientRetry 不管 429
-      final dio = _buildDio(adapter, [
-        RateLimitPolicy(isChallengeResponse: (_) => true),
-        const TransientRetryPolicy(delays: [Duration.zero]),
-      ]);
-
-      try {
-        await dio.get<dynamic>('/latest.json');
-      } on DioException catch (_) {}
-
-      // 两个策略都没接手 → 不重放
-      expect(adapter.callCount, 1);
-    });
   });
 }
 
@@ -309,11 +287,10 @@ Dio _buildDio(
 }
 
 class _Reply {
-  _Reply(this.statusCode, this.body, [this.headers = const {}]);
+  _Reply(this.statusCode, this.body);
 
   final int statusCode;
   final String body;
-  final Map<String, List<String>> headers;
 }
 
 class _ScriptedAdapter implements HttpClientAdapter {
@@ -335,7 +312,6 @@ class _ScriptedAdapter implements HttpClientAdapter {
       reply.statusCode,
       headers: {
         Headers.contentTypeHeader: const ['application/json'],
-        ...reply.headers,
       },
     );
   }

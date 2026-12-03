@@ -90,13 +90,6 @@ jobs:
         if: startsWith(matrix.platform, 'android') || matrix.platform == 'macos' || matrix.platform == 'ios' || matrix.platform == 'windows'
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache Rust build
-        if: startsWith(matrix.platform, 'android') || matrix.platform == 'macos' || matrix.platform == 'ios' || matrix.platform == 'windows'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: core/doh_proxy
-          key: ${{ matrix.platform }}-${{ matrix.arch || matrix.flutter-target }}
-
       - name: Setup iOS Rust targets
         if: matrix.platform == 'ios'
         run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
@@ -140,10 +133,7 @@ jobs:
       - name: Build Android
         if: startsWith(matrix.platform, 'android')
         run: |
-          dart tool/flutterw.dart build apk --release --target-platform ${{ matrix.flutter-target }} --dart-define=cronetHttpNoPlay=true --split-debug-info=build/symbols
-          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep "lib/${{ matrix.arch }}/libdoh_proxy.so"
-          cmp -s core/doh_proxy/certs/ca.der android/app/src/main/res/raw/proxy_ca.der
-          cmp -s core/doh_proxy/certs/ca.crt assets/certs/proxy_ca.pem
+          dart tool/flutterw.dart build apk --release --target-platform ${{ matrix.flutter-target }} --split-debug-info=build/symbols
           mkdir -p dist
           mv build/app/outputs/flutter-apk/app-release.apk dist/shuiyuanapp-${{ matrix.arch }}.apk
 
@@ -174,7 +164,6 @@ jobs:
         if: matrix.platform == 'ios'
         run: |
           dart tool/flutterw.dart build ios --release --no-codesign
-          nm -gU build/ios/iphoneos/Runner.app/Runner | grep "_doh_proxy_start_with_config_json"
           mkdir -p dist
           cd build/ios/iphoneos
           mkdir Payload
@@ -235,11 +224,7 @@ jobs:
           dart tool/flutterw.dart build macos --release
           mkdir -p dist
           APP_PATH="build/macos/Build/Products/Release/shuiyuanapp.app"
-          test -f "$APP_PATH/Contents/Frameworks/libdoh_proxy.dylib"
-          test -f "$APP_PATH/Contents/Resources/native/doh_proxy_bin"
-          test -x "$APP_PATH/Contents/Resources/native/doh_proxy_bin"
           lipo -archs "$APP_PATH/Contents/MacOS/shuiyuanapp" | grep -qw "${{ matrix.arch }}"
-          lipo -archs "$APP_PATH/Contents/Frameworks/libdoh_proxy.dylib" | grep -qw "${{ matrix.arch }}"
           # 有证书时校验产物确实用自签证书签名(而非静默回退 adhoc)
           if [ "$HAS_CODESIGN_CERT" = "true" ]; then
             codesign -dvv "$APP_PATH" 2>&1 | grep "Authority=FluxDO Code Signing"
@@ -279,8 +264,6 @@ jobs:
         run: |
           dart tool/flutterw.dart build windows --release
           $releaseDir = "build\\windows\\x64\\runner\\Release"
-          if (-not (Test-Path "$releaseDir\\native\\doh_proxy.dll")) { throw "Missing doh_proxy.dll" }
-          if (-not (Test-Path "$releaseDir\\native\\doh_proxy_bin.exe")) { throw "Missing doh_proxy_bin.exe" }
           mkdir dist
 
       - name: Package Windows ZIP
@@ -318,12 +301,6 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: core/doh_proxy
-          key: flatpak
 
       - name: Prepare Flatpak source tree
         env:

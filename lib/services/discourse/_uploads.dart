@@ -150,14 +150,7 @@ mixin _UploadsMixin on _DiscourseServiceBase {
   /// 下载图片
   Future<Uint8List?> downloadImage(String url) async {
     try {
-      final isAppHost = CookieJarService.matchesAppHost(Uri.parse(url).host);
       final extra = <String, dynamic>{'skipCsrf': true, 'skipAuthCheck': true};
-      if (isAppHost) {
-        extra[WebViewHttpAdapter.resourceKindExtraKey] =
-            WebViewHttpAdapter.resourceKindImage;
-        extra[WebViewHttpAdapter.cookieModeExtraKey] =
-            WebViewHttpAdapter.cookieModeReadOnly;
-      }
 
       final response = await _dio.get(
         url,
@@ -295,8 +288,6 @@ mixin _UploadsMixin on _DiscourseServiceBase {
           options: Options(
             extra: {
               'showErrorToast': attempt >= maxRetries,
-              WebViewHttpAdapter.resourceKindExtraKey:
-                  WebViewHttpAdapter.resourceKindUpload,
             },
           ), // 仅最后一次尝试才弹 toast
         );

@@ -38,7 +38,6 @@
    ```bash
    just run -- -d windows
    just run -- -d macos
-   just run -- --dart-define=cronetHttpNoPlay=true
    ```
 
 如果你不想安装 `just`，可以直接调用 Dart 入口：
@@ -50,7 +49,7 @@ dart run tool/flutterw.dart run -d windows
 
 ## 常用命令
 
-- `just sync`：显式同步依赖、l10n 生成物和代理证书资源；适合首次拉代码、切分支、修改 ARB 后或 IDE 调试前预热
+- `just sync`：显式同步依赖、l10n 生成物；适合首次拉代码、切分支、修改 ARB 后或 IDE 调试前预热
 - `just l10n`：单独生成国际化代码
 - `just l10n-check`：检查国际化生成物是否最新
 - `just clean`：执行 `flutter clean` 并重置依赖指纹
@@ -59,8 +58,7 @@ dart run tool/flutterw.dart run -d windows
 - `just build -- <flutter build args...>`：执行 `flutter build`
 - `just test -- <flutter test args...>`：执行 `flutter test`
 - `just drive -- <flutter drive args...>`：执行 `flutter drive`
-- `just native -- <args...>`：显式准备原生产物
-- `just doctor`：检查 Flutter / Dart / Cargo、l10n 状态、证书状态和 Android 本地签名状态
+- `just doctor`：检查 Flutter / Dart / Cargo、l10n 状态和 Android 本地签名状态
 - `just analyze -- <args...>`：执行 `flutter analyze`
 - `just release-check`：执行发版前检查
 - `just release`：稳定版发版入口
@@ -76,7 +74,7 @@ just release -- patch --dry-run
 
 ## 自动行为
 
-- `just run` / `just build` / `just drive` 会自动执行项目预处理，并在能识别目标平台时自动执行对应的 `native:prepare`
+- `just run` / `just build` / `just drive` 会自动执行项目预处理
 - `just test` 会自动执行测试所需的 `pub get + l10n`
 - `just release` / `just prerelease` 会在真正写入版本号和打 tag 前自动执行发版前检查
 - `just sync` 不是 hook，而是手动的显式预热命令；日常直接 `just run` / `just build` 即可
@@ -92,7 +90,6 @@ just release -- patch --dry-run
 
 - Android Studio / IntelliJ 的共享运行配置提交在 [`.run/`](</D:/teng/Documents/i/ldx/.run/>)，不放进被忽略的 `.idea/`
 - `FluxDO` 运行配置的 before-launch 只保留一个 `Run Prepare`
-- 这个 before-launch 会串行执行 `app:prepare` 和 `native:prepare auto`，避免 IDE 按多个步骤反复弹终端
 - VS Code 的 [launch.json](/D:/teng/Documents/i/ldx/.vscode/launch.json:1) 和 [tasks.json](/D:/teng/Documents/i/ldx/.vscode/tasks.json:1) 也已切到同一套预处理链路
 
 ## 平台约定
@@ -103,9 +100,6 @@ just release -- patch --dry-run
 - Android 构建会优先使用 Android Studio 自带 JBR；如需手动指定，可设置 `FLUXDO_ANDROID_JAVA_HOME`
 - Apple 平台不再把 `DEVELOPMENT_TEAM` 写死在共享 `pbxproj`
 - 如需 Xcode 真机签名或本地签名构建，复制 [apple/Local.xcconfig.example](/D:/teng/Documents/i/ldx/apple/Local.xcconfig.example:1) 为 `apple/Local.xcconfig`，按文件内注释选择签名方案
-- 原生产物准备统一走 `just native -- ...` 或 `dart run tool/project_tasks.dart native:prepare ...`
-- Windows / iOS 平台工程已移除内置 cargo / shell build hook，只消费仓库脚本预先落盘的 native 产物
-- macOS 保留一个轻量级 bundle copy/sign 阶段，只负责拷贝和签名已准备好的 native 产物
 
 ## macOS 代码签名
 

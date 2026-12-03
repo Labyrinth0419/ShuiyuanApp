@@ -30,7 +30,6 @@ class DownloadService {
     _dio = DiscourseDio.create(
       receiveTimeout: const Duration(minutes: 30),
       maxConcurrent: null, // 下载不受并发限制
-      enableCfChallenge: false, // 下载不需要 CF 验证
     );
     debugPrint('[DownloadService] 初始化完成');
   }

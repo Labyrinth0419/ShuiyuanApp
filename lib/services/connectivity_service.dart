@@ -6,7 +6,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import 'network/discourse_dio.dart';
-import 'network/vpn_auto_toggle_service.dart';
 
 /// 网络连通性检测服务
 ///
@@ -47,7 +46,6 @@ class ConnectivityService {
     receiveTimeout: const Duration(seconds: 5),
     maxConcurrent: null,
     enableRetry: false,
-    enableCfChallenge: false,
   );
 
   static bool get _isFlatpakSandbox =>
@@ -112,7 +110,6 @@ class ConnectivityService {
 
   Future<void> _onConnectivityChanged(List<ConnectivityResult> results) async {
     debugPrint('[Connectivity] onConnectivityChanged: $results');
-    VpnAutoToggleService.instance.handleConnectivityChanged(results);
     final hasNetwork = results.isNotEmpty &&
         !results.every((r) => r == ConnectivityResult.none);
 

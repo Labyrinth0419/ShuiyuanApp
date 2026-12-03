@@ -8,7 +8,7 @@ default:
 bootstrap:
   @dart run melos bootstrap
 
-# 显式同步项目状态（pub get、l10n、证书资源）
+# 显式同步项目状态（pub get、l10n）
 sync:
   @dart run tool/project_prep.dart app
 
@@ -23,10 +23,6 @@ l10n-check:
 # 检查开发环境和生成产物状态
 doctor:
   @dart run tool/project_prep.dart doctor
-
-# 生成并同步代理证书资源
-certs:
-  @dart run tool/project_prep.dart certs
 
 # 执行 flutter clean 并重置依赖指纹
 clean:
@@ -51,10 +47,6 @@ test *args:
 # 执行 flutter drive；额外参数透传给 flutter drive
 drive *args:
   @dart run tool/flutterw.dart drive {{args}}
-
-# 显式准备平台原生产物；额外参数透传给 native:prepare
-native *args:
-  @dart run tool/project_tasks.dart native:prepare {{args}}
 
 # 执行 flutter analyze；额外参数透传给 flutter analyze
 analyze *args:

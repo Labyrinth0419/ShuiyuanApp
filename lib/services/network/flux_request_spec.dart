@@ -62,12 +62,6 @@ class FluxRequestKeys {
   /// 响应不回写内存会话状态机(候选会话探测不得污染主会话)。
   static const String skipSessionStateSync = 'skipSessionStateSync';
 
-  /// 不允许被 WebView 适配器接管(带手工 Cookie 头的请求会被 WebView 覆写)。
-  static const String skipWebViewAdapter = 'skipWebViewAdapter';
-
-  /// 不走 rhttp 适配器(长轮询需要系统级省电的稳定连接)。
-  static const String skipRhttpAdapter = 'skipRhttpAdapter';
-
   /// 绕过并发/速率调度器(框架内部请求,避免与调用方争抢槽位造成死锁)。
   static const String skipScheduler = 'skipScheduler';
 
@@ -81,13 +75,7 @@ class FluxRequestKeys {
   /// OAuth 授权跳转链的会话 cookie 依赖此语义;重定向子请求会继承本键。
   static const String allowRedirectSetCookie = 'allowRedirectSetCookie';
 
-  // --- 防环/内部 ---
 
-  /// CF 验证成功后的重放不得再次触发验证(防验证死循环)。
-  static const String skipCfChallenge = 'skipCfChallenge';
-
-  /// CF 重放绕过调度器的"验证期冻结"与浏览器信任门。
-  static const String skipCfBlock = 'skipCfBlock';
 }
 
 /// 调度优先级取值。
@@ -134,12 +122,6 @@ extension type const FluxRequestSpec(Map<String, dynamic> _extra) {
   bool get skipSessionStateSync =>
       _extra[FluxRequestKeys.skipSessionStateSync] == true;
 
-  bool get skipWebViewAdapter =>
-      _extra[FluxRequestKeys.skipWebViewAdapter] == true;
-
-  bool get skipRhttpAdapter =>
-      _extra[FluxRequestKeys.skipRhttpAdapter] == true;
-
   bool get skipScheduler => _extra[FluxRequestKeys.skipScheduler] == true;
 
   /// 是否关闭自动恢复。
@@ -152,9 +134,7 @@ extension type const FluxRequestSpec(Map<String, dynamic> _extra) {
   bool get allowRedirectSetCookie =>
       _extra[FluxRequestKeys.allowRedirectSetCookie] == true;
 
-  bool get skipCfChallenge => _extra[FluxRequestKeys.skipCfChallenge] == true;
 
-  bool get skipCfBlock => _extra[FluxRequestKeys.skipCfBlock] == true;
 }
 
 /// 让拦截器与调用方都能写 `options.spec.isSilent`。

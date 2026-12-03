@@ -20,16 +20,7 @@ class CsrfTokenService {
 
   String? _csrfToken;
 
-  /// 取 CSRF 用的 Dio。
-  ///
-  /// 由 DiscourseService 在构造时注入它自己的主 dio —— 那条链带完整拦截器
-  /// (CfChallengeInterceptor 能在 cf_clearance 失效时兜底弹验证、
-  /// AppCookieManager 保证 cookie 一致、恢复层处理瞬态失败)。
-  ///
-  /// 历史上这里自建了一个只装 3 个拦截器的独立 Dio,结果在后台/会话失效
-  /// 窗口撞 CF 时静默失败(UserApiKeyService 的注释记录了这次事故),
-  /// 而它的存在理由(UA 要与 WebView 一致)在主链上由
-  /// RequestHeaderInterceptor 同样满足。
+  /// 复用论坛请求链，保证 CSRF 刷新与写请求使用同一个会话。
   Dio? _dio;
 
   /// 注册取 CSRF 用的主 dio。只应由 DiscourseService 调用一次。
@@ -148,23 +139,13 @@ class CsrfTokenService {
       _lastFailureAt = DateTime.now();
       final statusCode = e.response?.statusCode;
       final uri = e.requestOptions.uri.toString();
-      final responseText = e.response?.data?.toString();
-      final responsePreview = responseText == null
-          ? '<null>'
-          : responseText.substring(
-              0,
-              responseText.length > 200 ? 200 : responseText.length,
-            );
-      // 诊断 CF 挑战判定:这三个头决定 isCfChallengeResponse 是否命中,
-      // 某些传输通道下头部可能缺失/走样,失败日志里必须留痕。
       final headers = e.response?.headers;
       final serverHeader = headers?.value('server');
-      final cfMitigated = headers?.value('cf-mitigated');
       final contentType = headers?.value('content-type');
       final message =
           'CSRF token 刷新失败: status=$statusCode, url=$uri, '
-          'type=${e.type}, server=$serverHeader, cfMitigated=$cfMitigated, '
-          'contentType=$contentType, response=$responsePreview';
+          'type=${e.type}, server=$serverHeader, '
+          'contentType=$contentType';
       debugPrint('[CsrfTokenService] $message');
       AppLogger.warning(
         message,
@@ -176,7 +157,6 @@ class CsrfTokenService {
           'url': uri,
           'errorType': e.type.toString(),
           'serverHeader': serverHeader,
-          'cfMitigated': cfMitigated,
           'contentType': contentType,
         },
       );

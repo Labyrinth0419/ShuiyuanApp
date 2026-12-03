@@ -12,7 +12,6 @@ import '../models/seeking.dart';
 import '../models/user_action.dart';
 import '../services/discourse/discourse_service.dart';
 import '../services/preloaded_data_service.dart';
-import '../services/network/exceptions/api_exception.dart';
 import 'discourse_providers.dart';
 import 'theme_provider.dart';
 
@@ -398,7 +397,7 @@ class SeekingNotifier extends StateNotifier<SeekingState>
       // DioException（error 里才是 CfChallengeException），只看
       // statusCode 会把撞盾当普通失败、按原节拍继续轰——持续给 CF
       // 行为检测喂数据，盾更难消，还连累前台请求。
-      if (status == 429 || status == 403 || e.error is CfChallengeException) {
+      if (status == 429 || status == 403) {
         _holdToNextMinute();
         _lastFetchedAt[target] = DateTime.now();
       } else if (status == 404) {
@@ -538,7 +537,7 @@ class SeekingNotifier extends StateNotifier<SeekingState>
   void _rethrowIfRateLimited(Object e) {
     if (e is DioException) {
       final status = e.response?.statusCode ?? 0;
-      if (status == 429 || status == 403 || e.error is CfChallengeException) {
+      if (status == 429 || status == 403) {
         throw e;
       }
     }

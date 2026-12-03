@@ -254,10 +254,6 @@ class _WebViewPageState extends ConsumerState<WebViewPage> {
                                 WebViewSettings.compatPolyfillScripts,
                             shouldOverrideUrlLoading:
                                 _shouldOverrideUrlLoading,
-                            onReceivedServerTrustAuthRequest: (_, challenge) =>
-                                WebViewSettings.handleServerTrustAuthRequest(
-                                  challenge,
-                                ),
                             onWebViewCreated: (controller) async {
                               _controller = controller;
                               // 老 WKWebView 的 JS 运行时错误回传到 LogWriter。

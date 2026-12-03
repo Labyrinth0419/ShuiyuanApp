@@ -19,12 +19,8 @@ void main() {
       expect(FluxRequestKeys.skipRedirect, 'skipRedirect');
       expect(FluxRequestKeys.skipNetworkLog, 'skipNetworkLog');
       expect(FluxRequestKeys.skipSessionStateSync, 'skipSessionStateSync');
-      expect(FluxRequestKeys.skipWebViewAdapter, 'skipWebViewAdapter');
-      expect(FluxRequestKeys.skipRhttpAdapter, 'skipRhttpAdapter');
       expect(FluxRequestKeys.skipScheduler, 'skipScheduler');
       expect(FluxRequestKeys.allowRedirectSetCookie, 'allowRedirectSetCookie');
-      expect(FluxRequestKeys.skipCfChallenge, 'skipCfChallenge');
-      expect(FluxRequestKeys.skipCfBlock, 'skipCfBlock');
     });
 
     test('用字面量写入、用 spec 读取（存量调用方形态）', () {
@@ -52,12 +48,8 @@ void main() {
       expect(spec.skipRedirect, isFalse);
       expect(spec.skipNetworkLog, isFalse);
       expect(spec.skipSessionStateSync, isFalse);
-      expect(spec.skipWebViewAdapter, isFalse);
-      expect(spec.skipRhttpAdapter, isFalse);
       expect(spec.skipScheduler, isFalse);
       expect(spec.allowRedirectSetCookie, isFalse);
-      expect(spec.skipCfChallenge, isFalse);
-      expect(spec.skipCfBlock, isFalse);
     });
 
     test('非 true 的值不被当作真（只认布尔 true）', () {

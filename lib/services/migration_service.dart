@@ -78,9 +78,7 @@ class MigrationService {
           final jar = CookieJarService();
           if (!jar.isInitialized) await jar.initialize();
           final token = await jar.getTToken();
-          final cfClearance = await jar.getCfClearance();
           return (token != null && token.isNotEmpty) ||
-              (cfClearance != null && cfClearance.isNotEmpty) ||
               prefs.getString('shuiyuan_username')?.isNotEmpty == true;
         } catch (_) {
           return prefs.getString('shuiyuan_username')?.isNotEmpty == true;

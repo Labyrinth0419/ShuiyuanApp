@@ -470,17 +470,6 @@ class MainActivity : FlutterActivity() {
                                         }
                                     }
 
-                                    // 诊断:cf_clearance 是否被 CF 设为 Partitioned(CHIPS)。
-                                    // 只打属性,绝不打 value——cf_clearance 是有效凭证,不能进 logcat。
-                                    if (cookieName == "cf_clearance") {
-                                        Log.d(
-                                            "RawCookie",
-                                            "cf_clearance attrs: partitioned=$isPartitioned " +
-                                                "secure=$isSecure samesite=$sameSite " +
-                                                "domain=$domain path=$path"
-                                        )
-                                    }
-
                                     return mapOf<String, Any?>(
                                         "name" to cookieName,
                                         "value" to if (nv.size > 1) nv[1].trim() else "",

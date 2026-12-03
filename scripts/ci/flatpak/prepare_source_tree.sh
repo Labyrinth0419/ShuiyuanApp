@@ -80,9 +80,6 @@ done < <(find "${PUB_CACHE_DIR}" -path '*/cargokit/build_tool/pubspec.yaml' 2>/d
 
 rm -rf "${CARGOKIT_WARM_ROOT}"
 
-echo "==> Generating CA certificates"
-(cd "${PROJECT_ROOT}/core/doh_proxy" && cargo run --bin gen_ca)
-
 echo "==> Staging repository source tree"
 rm -rf "${SOURCE_TREE_ROOT}"
 mkdir -p "${SOURCE_TREE_ROOT}"
@@ -97,6 +94,10 @@ rsync -a --delete \
   --exclude '.idea/' \
   --exclude 'build/' \
   --exclude 'flatpak/stage/' \
+  --exclude 'core/doh_proxy/' \
+  --exclude 'assets/certs/' \
+  --exclude '*doh_proxy*' \
+  --exclude 'proxy_ca.*' \
   --exclude 'logs/' \
   "${PROJECT_ROOT}/" \
   "${SOURCE_TREE_ROOT}/"
@@ -139,19 +140,14 @@ echo "==> Vendoring Cargo dependencies for offline Linux builds"
   cd "${SOURCE_TREE_ROOT}"
   mapfile -t RUST_MANIFESTS < <(python3 "scripts/ci/linux/list_rust_manifests.py" "${SOURCE_TREE_ROOT}")
 
-  CARGO_VENDOR_ARGS=(
-    --versioned-dirs
-    cargo-vendor
-    --manifest-path
-    core/doh_proxy/Cargo.toml
-  )
-
-  for manifest in "${RUST_MANIFESTS[@]}"; do
-    CARGO_VENDOR_ARGS+=(--sync "${manifest}")
-  done
-
   mkdir -p .cargo
-  cargo vendor "${CARGO_VENDOR_ARGS[@]}" > .cargo/config.toml
+  if (( ${#RUST_MANIFESTS[@]} )); then
+    CARGO_VENDOR_ARGS=(--versioned-dirs cargo-vendor --manifest-path "${RUST_MANIFESTS[0]}")
+    for manifest in "${RUST_MANIFESTS[@]:1}"; do
+      CARGO_VENDOR_ARGS+=(--sync "${manifest}")
+    done
+    cargo vendor "${CARGO_VENDOR_ARGS[@]}" > .cargo/config.toml
+  fi
   cat >> .cargo/config.toml <<'EOF'
 [net]
 offline = true

@@ -22,7 +22,6 @@
 git submodule update --init --recursive
 flutter pub get --enforce-lockfile --no-example
 dart run tool/gen_l10n.dart
-dart run tool/project_prep.dart certs
 flutter run -d windows
 ```
 

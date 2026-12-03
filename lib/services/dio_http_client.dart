@@ -4,7 +4,6 @@ import 'package:dio/dio.dart' as dio;
 import 'package:http/http.dart' as http;
 import '../constants.dart';
 import 'network/discourse_dio.dart';
-import 'network/adapters/webview_http_adapter.dart';
 
 /// 包装 Dio 的 http.BaseClient 实现,给 flutter_cache_manager / image 下载用。
 ///
@@ -34,7 +33,6 @@ class DioHttpClient extends http.BaseClient {
         defaultHeaders: _imageHeaders,
         maxConcurrent: null,
         enableCookies: true, // 主域需要 cookie 走 secure-uploads
-        enableCfChallenge: false,
         enableRetry: false,
         enableNetworkLog: false, // 几百张图都 log 占主线程
       ),
@@ -42,7 +40,6 @@ class DioHttpClient extends http.BaseClient {
         defaultHeaders: _imageHeaders,
         maxConcurrent: null,
         enableCookies: false, // CDN 完全不需要 cookie
-        enableCfChallenge: false,
         enableRetry: false,
         enableNetworkLog: false,
       );
@@ -128,21 +125,12 @@ class DioHttpClient extends http.BaseClient {
       }
 
       // 按 host 选 dio:主域用 _mainDomainDio(带 cookie),CDN 用 _cdnDio(lean)
-      final isMainDomain = _isMainDomain(request.url);
-      final extra = <String, dynamic>{};
-      if (isMainDomain) {
-        extra[WebViewHttpAdapter.resourceKindExtraKey] =
-            WebViewHttpAdapter.resourceKindImage;
-        extra[WebViewHttpAdapter.cookieModeExtraKey] =
-            WebViewHttpAdapter.cookieModeReadOnly;
-      }
       final response = await _selectDio(request.url).request<dio.ResponseBody>(
         request.url.toString(),
         options: dio.Options(
           method: request.method,
           headers: headers,
           responseType: dio.ResponseType.stream,
-          extra: extra,
           // 接受所有状态码，让调用方处理
           validateStatus: (status) => true,
         ),
@@ -208,19 +196,10 @@ class DioHttpClient extends http.BaseClient {
     final semaphore = _semaphoreOf(channel);
     await semaphore.acquire(url.toString(), priority);
     try {
-      final isMainDomain = _isMainDomain(url);
-      final extra = <String, dynamic>{};
-      if (isMainDomain) {
-        extra[WebViewHttpAdapter.resourceKindExtraKey] =
-            WebViewHttpAdapter.resourceKindImage;
-        extra[WebViewHttpAdapter.cookieModeExtraKey] =
-            WebViewHttpAdapter.cookieModeReadOnly;
-      }
       final response = await _selectDio(url).get<dio.ResponseBody>(
         url.toString(),
         options: dio.Options(
           responseType: dio.ResponseType.stream,
-          extra: extra,
           validateStatus: (status) => true,
         ),
       );

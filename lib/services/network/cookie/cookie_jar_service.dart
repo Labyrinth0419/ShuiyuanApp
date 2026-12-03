@@ -54,10 +54,8 @@ class CookieJarService {
   ///
   /// 当前条目:
   /// - authCookieNames: Discourse 论坛登录 cookie
-  /// - cf_clearance: Cloudflare 反爬虫挑战 token
   static Set<String> criticalCookieNames = {
     ...authCookieNames,
-    'cf_clearance',
   };
 
   CookieManager get webViewCookieManager =>
@@ -635,35 +633,6 @@ class CookieJarService {
       };
     } catch (e) {
       return {'error': e.toString()};
-    }
-  }
-
-  /// 获取 cf_clearance
-  Future<String?> getCfClearance() => getCookieValue('cf_clearance');
-
-  /// 获取 cf_clearance 的原始 Cookie 对象
-  Future<io.Cookie?> getCfClearanceCookie() async {
-    if (!_initialized) await initialize();
-    try {
-      final uri = Uri.parse(AppConstants.baseUrl);
-      final cookies = await _cookieJar!.loadForRequest(uri);
-      for (final cookie in cookies) {
-        if (cookie.name == 'cf_clearance') return cookie;
-      }
-    } catch (e) {
-      debugPrint('[CookieJar] Failed to get cf_clearance cookie: $e');
-    }
-    return null;
-  }
-
-  /// 恢复 cf_clearance（退出登录后保留 CF 通行证）
-  Future<void> restoreCfClearance(io.Cookie cookie) async {
-    if (!_initialized) await initialize();
-    try {
-      final uri = Uri.parse(AppConstants.baseUrl);
-      await _cookieJar!.saveFromResponse(uri, [cookie]);
-    } catch (e) {
-      debugPrint('[CookieJar] Failed to restore cf_clearance: $e');
     }
   }
 

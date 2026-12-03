@@ -9,8 +9,6 @@ import '../models/topic.dart';
 import '../models/category.dart';
 import 'network/discourse_dio.dart';
 import 'network/cookie/csrf_token_service.dart';
-import 'cf_challenge_service.dart';
-import 'cf_clearance_refresh_service.dart';
 
 /// 首页请求实际落在认证页面，并不等于已确认本地会话过期。
 class PreloadLoginRequired implements Exception {
@@ -42,7 +40,6 @@ class PreloadedDataService {
 
   final Dio _dio;
   final CsrfTokenService _cookieSync = CsrfTokenService();
-  final CfChallengeService _cfChallenge = CfChallengeService();
 
   // 缓存的预加载数据
   Map<String, dynamic>? _currentUser;
@@ -102,11 +99,6 @@ class PreloadedDataService {
 
   List<Map<String, dynamic>>? get topicTrackingStatesSync =>
       _topicTrackingStates;
-
-  /// 设置导航 context（用于弹出 CF 验证页面）
-  void setNavigatorContext(BuildContext context) {
-    _cfChallenge.setContext(context);
-  }
 
   /// 确保预加载数据已准备好
   Future<void> ensureLoaded() async {
@@ -573,15 +565,11 @@ class PreloadedDataService {
       final html = response.data as String;
       final parsed = await _parsePreloadedDataFromHtml(html);
       if (!parsed) {
-        // 解析失败不可标记成功:置 _loaded 会让所有消费方拿到空数据并
-        // 静默降级到接口兜底(站点改版时曾无声潜伏)。抛错让调用方走
-        // BrowserTrustCoordinator 的降级链(启动 WebView 补水/重试)。
+        // 非认证页的解析错误需要保留，不能让空数据进入首页。
         throw const FormatException('首页 HTML 未解析出 data-preloaded 数据');
       }
       debugPrint('[PreloadedData] 数据加载成功');
       _loaded = true;
-      // 预热完成后仅更新站点基础数据和 sitekey。cf_clearance 自动续期
-      // 由 BrowserTrustCoordinator 统一判断启动，避免预加载服务绕过生命周期门禁。
     } catch (e) {
       debugPrint('[PreloadedData] 加载失败: $e');
       rethrow;
@@ -594,7 +582,6 @@ class PreloadedDataService {
   Future<bool> _parsePreloadedDataFromHtml(String html) async {
     _extractCsrfTokenFromHtml(html);
     _extractSharedSessionKeyFromHtml(html);
-    _extractTurnstileSitekeyFromHtml(html);
     _extractBaseUriFromHtml(html);
     _extractCdnUrlFromHtml(html);
     _extractPluginCandidatesInBackground(html);
@@ -658,16 +645,6 @@ class PreloadedDataService {
         .replaceAll('&gt;', '>')
         .replaceAll('&#39;', "'");
     debugPrint('[PreloadedData] sharedSessionKey 提取成功');
-  }
-
-  /// 从 HTML 中提取 Turnstile sitekey（cf_clearance 自动续期用）
-  void _extractTurnstileSitekeyFromHtml(String html) {
-    final match = RegExp(r'data-sitekey="([0-9a-zA-Zx_-]+)"').firstMatch(html);
-    if (match == null) return;
-    final sitekey = match.group(1);
-    if (sitekey != null && sitekey.isNotEmpty) {
-      CfClearanceRefreshService().updateSitekey(sitekey);
-    }
   }
 
   /// 从 HTML 中提取 CDN 配置（data-discourse-setup meta 标签）

@@ -25,7 +25,6 @@ class RawCookieWriter {
 
   static const _channel = MethodChannel('com.shuiyuanapp/raw_cookie');
   static const _sharedStorageIsolatedCookieNames = {
-    'cf_clearance',
     '_t',
     '_forum_session',
   };
@@ -51,8 +50,6 @@ class RawCookieWriter {
   ///   默认同时写入 `HTTPCookieStorage.shared`；[writeSharedStorage] 可关闭
   ///   shared storage 写入，用于避免 Apple 平台对特定 HttpOnly domain cookie
   ///   产生双份 WK 变体。
-  ///   `cf_clearance` 会强制 WK-only 写入，防止 shared storage 与 WK store
-  ///   双写后在 WebKit 中出现两个同名变体。
   /// - Linux: `soup_cookie_jar_set_cookie(jar, uri, rawSetCookie)`
   Future<bool> setRawCookie(
     String url,

@@ -160,26 +160,7 @@ class WebViewCookiePriming {
           skippedExpired++;
           continue;
         }
-        // cf_clearance 单向流(WV→jar):它只会在 WebView 中由 CF 签发/更新,
-        // Dio 侧永远不产新值。jar→WV 回灌会经 toSetCookieHeader 丢失
-        // Partitioned 属性,把 CF 原生的分区 cookie 复制成一枚非分区副本
-        // → WebView 存储出现双变体(browser 侧从不会有)。因此回灌一律
-        // 跳过 cf_clearance,WebView 里永远只有 CF 自己写的那份。
-        if (initialCookie.name == 'cf_clearance') {
-          continue;
-        }
-
-        // Race-safe check: Priming 整体 unawaited 跑, 期间外部 (如
-        // cf_challenge_service.showVerifyForChallenge) 可能并发删/改 jar
-        // 中的 cookie。如果还按 T0 快照 setRawCookie, 会把外部刚删的
-        // cookie 又写回 WV — 这正是 CF 第一次验证失败的根因 (CF 看到
-        // Priming 写回的旧 cf_clearance 直接放行不显示盾, fallback
-        // 找不到 fresh cookie 关闭挑战页)。
-        //
-        // 写入前重新 getCanonicalCookie:
-        // - jar 已删 (返回 null): 跳过, 不再写回 WV
-        // - value 变了: 用最新值 (新值更准)
-        // - value 未变: 用原快照 (最常见)
+        // 再读一次，避免异步预热重新写回已经登出的会话。
         final fresh = await _jar.getCanonicalCookie(initialCookie.name);
         if (fresh == null || fresh.value.isEmpty) {
           skippedRaceRemoved++;
@@ -223,7 +204,7 @@ class WebViewCookiePriming {
 
         // c) verify 是否恰好 1 条
         final postCount = writeResult.postCount;
-        final observedPostCount = writeResult.observedPostCount ?? postCount;
+        final observedPostCount = postCount;
         final isOk = postCount == 1;
         if (!isOk) mismatched[writtenCookie.name] = observedPostCount;
         debugPrint(
@@ -231,7 +212,6 @@ class WebViewCookiePriming {
           '(hostOnly=${writtenCookie.hostOnly}, domain=${writtenCookie.domain}, '
           'len=${writtenCookie.value.length}) write=${writeResult.written} '
           'postCount=$observedPostCount attempts=${writeResult.attempts} '
-          '${writeResult.acceptedDuplicate ? "acceptedDuplicate=true " : ""}'
           '${isOk ? "✓" : "⚠️ expected=1"}',
         );
 
@@ -325,7 +305,6 @@ class WebViewCookiePriming {
       final ok = await _writer.setRawCookie(
         url,
         fresh.toSetCookieHeader(),
-        writeSharedStorage: fresh.name != 'cf_clearance',
       );
       written = written || ok;
       postCount = await _writer.countCookiesByName(url, fresh.name);
@@ -335,16 +314,6 @@ class WebViewCookiePriming {
           postCount: postCount,
           attempts: attempt,
           cookie: fresh,
-        );
-      }
-      if (await _isAcceptableDuplicate(url, fresh, postCount)) {
-        return _PrimeWriteResult(
-          written: written,
-          postCount: 1,
-          observedPostCount: postCount,
-          attempts: attempt,
-          cookie: fresh,
-          acceptedDuplicate: true,
         );
       }
       if (attempt == _variantCleanupMaxAttempts) {
@@ -371,27 +340,6 @@ class WebViewCookiePriming {
     return expiresAt != null && expiresAt.isBefore(DateTime.now());
   }
 
-  Future<bool> _isAcceptableDuplicate(
-    String url,
-    CanonicalCookie cookie,
-    int postCount,
-  ) async {
-    if (cookie.name != 'cf_clearance' || postCount <= 1) return false;
-    final variants = (await _writer.getAllCookieInfos(
-      url,
-    )).where((variant) => variant.name == cookie.name).toList(growable: false);
-    if (variants.length <= 1) return false;
-    final sameValue = variants.every(
-      (variant) => variant.value == cookie.value,
-    );
-    if (!sameValue) return false;
-
-    debugPrint(
-      '[Priming] ${cookie.name} 存在 ${variants.length} 个同值变体，'
-      '接受并跳过重试清理',
-    );
-    return true;
-  }
 }
 
 class _PrimeWriteResult {
@@ -399,19 +347,15 @@ class _PrimeWriteResult {
     required this.written,
     required this.postCount,
     required this.attempts,
-    this.observedPostCount,
     this.cookie,
     this.skipped = false,
-    this.acceptedDuplicate = false,
   });
 
   final bool written;
   final int postCount;
   final int attempts;
-  final int? observedPostCount;
   final CanonicalCookie? cookie;
   final bool skipped;
-  final bool acceptedDuplicate;
 }
 
 /// WV priming 失败时抛出。

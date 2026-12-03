@@ -11,7 +11,6 @@ import '../services/app_error_handler.dart';
 import '../utils/share_utils.dart';
 import '../services/discourse/discourse_service.dart';
 import '../services/log/logger_utils.dart';
-import '../services/network/adapters/platform_adapter.dart';
 import '../services/toast_service.dart';
 import 'package:common_ui/common_ui.dart';
 import 'package:m3e_ui/m3e_ui.dart';
@@ -27,7 +26,6 @@ enum LogTypeFilter {
   lifecycle,
   cookie,
   network,
-  cfChallenge,
   auth;
 
   /// 条目 type 字段是否匹配该筛选
@@ -40,7 +38,6 @@ enum LogTypeFilter {
       LogTypeFilter.cookie =>
         type == 'cookie_trace' || type == 'cookie_engine',
       LogTypeFilter.network => type == 'network',
-      LogTypeFilter.cfChallenge => type == 'cf_challenge',
       LogTypeFilter.auth => type == 'auth',
     };
   }
@@ -681,11 +678,7 @@ class _AppLogsPageState extends State<AppLogsPage> {
 
   String? _getRequestAdapterLabel(Map<String, dynamic> entry) {
     final adapterName = entry['networkAdapter']?.toString();
-    final adapterType = tryParseAdapterType(adapterName);
-    if (adapterType == null) {
-      return adapterName?.isEmpty == true ? null : adapterName;
-    }
-    return getAdapterDisplayName(adapterType);
+    return adapterName?.isEmpty == true ? null : adapterName;
   }
 
   /// 行内时间戳：HH:mm:ss（等宽对齐）
@@ -721,7 +714,6 @@ class _AppLogsPageState extends State<AppLogsPage> {
       LogTypeFilter.lifecycle => S.current.appLogs_lifecycle,
       LogTypeFilter.cookie => S.current.appLogs_cookie,
       LogTypeFilter.network => S.current.appLogs_network,
-      LogTypeFilter.cfChallenge => S.current.appLogs_cfChallenge,
       LogTypeFilter.auth => S.current.appLogs_auth,
     };
   }

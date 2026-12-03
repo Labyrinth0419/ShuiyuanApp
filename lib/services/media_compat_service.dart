@@ -51,7 +51,6 @@ class MediaCompatService {
   /// 媒体文件下载不需要 CF 验证/重试/日志。测试只用纯函数,不会触发构建。
   late final Dio _dio = DiscourseDio.create(
     enableCookies: true,
-    enableCfChallenge: false,
     enableRetry: false,
     enableNetworkLog: false,
     maxConcurrent: null,

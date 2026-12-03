@@ -6,11 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../constants.dart';
-import '../network/adapters/cronet_fallback_service.dart';
-import '../network/doh/network_settings_service.dart';
-import '../network/health/network_health_controller.dart';
-import '../network/proxy/proxy_settings_service.dart';
-import '../../l10n/s.dart';
 import 'log_writer.dart';
 
 /// 日志文件管理工具
@@ -22,9 +17,6 @@ class LoggerUtils {
 
   /// 生成带设备/APP 头信息的分享文件，返回临时文件路径
   static Future<String> getShareFilePath() async {
-    // 分享前补一条网络健康快照:用户反馈网络问题时,日志里往往只有"某请求
-    // 失败"的结果,没有引擎/降级/盾态/凭证这些状态,归因只能靠猜。
-    NetworkHealthController.instance.dumpToLog('log_share');
     await LogWriter.instance.flushNow();
 
     final header = await _buildShareHeader();
@@ -182,67 +174,8 @@ class LoggerUtils {
     return null;
   }
 
-  /// 获取网络配置的可读文本行（用于复制设备信息）
-  static List<String> _getNetworkConfigLines() {
-    final lines = <String>[];
-
-    // 适配器
-    final cronet = CronetFallbackService.instance;
-    lines.add('适配器: ${cronet.hasFallenBack ? 'Dart IO' : 'Cronet'}');
-
-    // DOH 配置
-    final doh = NetworkSettingsService.instance.current;
-    if (doh.dohEnabled) {
-      final serverName = _findDohServerName(doh.selectedServerUrl);
-      final parts = <String>[serverName];
-      if (doh.preferIPv6) parts.add('IPv6');
-      lines.add('DOH: ${parts.join(', ')}');
-    } else {
-      lines.add(S.current.deviceInfo_dohOff);
-    }
-
-    // HTTP 代理
-    final proxy = ProxySettingsService.instance.current;
-    if (proxy.isValid) {
-      lines.add('代理: ${proxy.host}:${proxy.port}');
-    } else {
-      lines.add(S.current.deviceInfo_proxyOff);
-    }
-
-    return lines;
-  }
-
-  /// 获取网络配置的 Map（用于分享日志头）
-  static Map<String, dynamic> _getNetworkConfigMap() {
-    final map = <String, dynamic>{};
-
-    final cronet = CronetFallbackService.instance;
-    map['adapter'] = cronet.hasFallenBack ? 'Dart IO' : 'Cronet';
-
-    final doh = NetworkSettingsService.instance.current;
-    map['dohEnabled'] = doh.dohEnabled;
-    if (doh.dohEnabled) {
-      map['dohServer'] = doh.selectedServerUrl;
-      map['preferIPv6'] = doh.preferIPv6;
-    }
-
-    final proxy = ProxySettingsService.instance.current;
-    map['proxyEnabled'] = proxy.isValid;
-    if (proxy.isValid) {
-      map['proxyHost'] = '${proxy.host}:${proxy.port}';
-    }
-
-    return map;
-  }
-
-  /// 根据 DOH 服务器 URL 查找名称
-  static String _findDohServerName(String url) {
-    final servers = NetworkSettingsService.instance.servers;
-    for (final server in servers) {
-      if (server.url == url) return server.name;
-    }
-    return url;
-  }
+  static List<String> _getNetworkConfigLines() => ['适配器: Dart IO'];
+  static Map<String, dynamic> _getNetworkConfigMap() => {'adapter': 'Dart IO'};
 
   /// 读取并解析 JSONL，逆序返回（最新在前）。
   /// 解析放 isolate，避免数 MB JSONL 在主线程 jsonDecode 造成掉帧。

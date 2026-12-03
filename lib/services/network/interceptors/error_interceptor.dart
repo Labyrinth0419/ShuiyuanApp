@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 
 import '../../../l10n/s.dart';
-import '../../cf_challenge_service.dart';
 import '../../toast_service.dart';
 import '../exceptions/api_exception.dart';
 import '../flux_request_spec.dart';
@@ -20,22 +19,6 @@ class ErrorInterceptor extends Interceptor {
     final statusCode = err.response?.statusCode;
     final method = err.requestOptions.method.toUpperCase();
     final spec = err.requestOptions.spec;
-
-    // CF 盾 403/429 由 CfChallengeInterceptor 统一决定展示形态:
-    // 页面数据走错误态按钮,操作请求走明确提示,静默请求不打扰。
-    // CF 速率限制规则配 managed_challenge 时返回 429 + 挑战页,不是真正的速率限制,
-    // 不能落入下方 429 分支弹"请等待 N 秒"toast、抛 RateLimitException。
-    if ((statusCode == 403 || statusCode == 429) &&
-        CfChallengeService.isCfChallengeResponse(err.response)) {
-      handler.next(err);
-      return;
-    }
-
-    // CF 恢复协调产生的本地取消应保持原始语义，不显示通用请求失败提示。
-    if (err.error is CfChallengeException) {
-      handler.next(err);
-      return;
-    }
 
     // 静默模式：不显示任何错误提示
     if (spec.isSilent) {

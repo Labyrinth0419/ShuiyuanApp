@@ -1,11 +1,11 @@
 import 'package:dio/dio.dart';
 
 import '../../../constants.dart';
+import '../../../config/site_config.dart';
 import '../../log/log_writer.dart';
 import '../../user_presence_service.dart';
 import '../cookie/csrf_token_service.dart';
 import '../flux_request_spec.dart';
-import '../health/network_health_controller.dart';
 
 /// 请求头拦截器
 /// 负责设置 User-Agent 和 CSRF Token
@@ -27,6 +27,13 @@ class RequestHeaderInterceptor extends Interceptor {
     final hints = AppConstants.clientHints;
     if (hints != null) {
       options.headers.addAll(hints);
+    }
+
+    // 认证跳转和附件 CDN 不属于论坛，不能沿用论坛的 CSRF 头。
+    if (!SiteConfig.isLoginReturnUri(options.uri)) {
+      options.headers.removeWhere((name, _) => name.toLowerCase() == 'x-csrf-token');
+      handler.next(options);
+      return;
     }
 
     // 3. 设置 CSRF Token（未登录时无法获取，跳过）
@@ -53,9 +60,6 @@ class RequestHeaderInterceptor extends Interceptor {
           'url': options.uri.toString(),
           'isSilent': options.spec.isSilent,
         });
-        // 取不到 CSRF 就取消写请求,是用户可感知的失败(发帖/点赞失效)。
-        // 记录此刻通道健康,便于区分"CF 盾挡住了刷新"与"纯粹未登录"。
-        NetworkHealthController.instance.dumpToLog('csrf_unavailable');
         handler.reject(
           DioException(
             requestOptions: options,
@@ -78,11 +82,6 @@ class RequestHeaderInterceptor extends Interceptor {
     if (options.headers['X-Requested-With'] == 'XMLHttpRequest') {
       options.headers['Origin'] = AppConstants.baseUrl;
       options.headers['Referer'] = '${AppConstants.baseUrl}/';
-      // Sec-Fetch-* 系列头：Chrome 从 2019 年起每个请求都自动添加，
-      // 缺失会被 Cloudflare Bot Management 识别为非浏览器客户端
-      options.headers['Sec-Fetch-Dest'] = 'empty';
-      options.headers['Sec-Fetch-Mode'] = 'cors';
-      options.headers['Sec-Fetch-Site'] = 'same-origin';
       // 告知 Discourse 用户当前在线，使后端更新 last_seen_at
       // 对齐 Discourse 前端: if (userPresent()) { headers["Discourse-Present"] = "true"; }
       if (UserPresenceService().isPresent) {

@@ -28,20 +28,6 @@ class AppCookieManager extends Interceptor {
 
   static final _setCookieReg = RegExp('(?<=)(,)(?=[^;]+?=)');
 
-  // v0.4.0 路径分流标记
-  // 路径 A (纯 Dio): 默认, jar 是权威源, 写 jar 后 sweep 同步到 WV
-  // 路径 B (WebViewHttpAdapter): WV 是权威源, 跳过 critical 的 jar 写入,
-  //                              sweep 后从 WV 反向同步到 jar
-  // 设计依据: docs/cookie-sync-design-v0.4.0.md §5.5
-  static const String _viaExtraKey = '_via';
-  static const String _viaAdapter = 'wv-adapter';
-
-  /// 标记请求来自 WebViewHttpAdapter (路径 B)。
-  /// 由 WebViewHttpAdapter.fetch 入口调用。
-  static void markAsWebViewAdapter(RequestOptions options) {
-    options.extra[_viaExtraKey] = _viaAdapter;
-  }
-
   /// 判定 cookie 的 sweep 意图。
   /// 服务器下发 value=del / 空值 / 已过期时按 [SweepIntent.delete] 处理。
   static SweepIntent _intentForCookie(Cookie cookie) {
@@ -241,21 +227,6 @@ class AppCookieManager extends Interceptor {
     return score;
   }
 
-  static bool _isCfChallengePlatformRequest(RequestOptions options) {
-    // challenge-platform 请求由 WebView 内的注入脚本发起,dio 侧只按 URL
-    // 路径识别(历史上曾有 extra 标记通道,写入方已随 CF 验证改走 WebView 移除)。
-    return options.uri.path.toLowerCase().contains(
-      '/cdn-cgi/challenge-platform/',
-    );
-  }
-
-  static bool _isCloudflareCookieName(String name) {
-    final normalized = name.toLowerCase();
-    return normalized == 'cf_clearance' ||
-        normalized.startsWith('__cf') ||
-        normalized.startsWith('cf_');
-  }
-
   @override
   Future<void> onRequest(
     RequestOptions options,
@@ -365,20 +336,7 @@ class AppCookieManager extends Interceptor {
         rethrow;
       }
     }
-    final requestCookies = _isCfChallengePlatformRequest(options)
-        ? savedCookies
-              .where((cookie) => _isCloudflareCookieName(cookie.name))
-              .toList(growable: false)
-        : savedCookies;
-
-    if (_isCfChallengePlatformRequest(options)) {
-      final cookieNames =
-          requestCookies.map((cookie) => cookie.name).toSet().toList()..sort();
-      debugPrint(
-        '[CookieManager] isolated CF request cookies: '
-        'uri=${options.uri.host}${options.uri.path}, names=$cookieNames',
-      );
-    }
+    final requestCookies = savedCookies;
 
     // 诊断：记录 _t cookie 的 host-only/domain 变体
     final tCookies = requestCookies.where((c) => c.name == '_t').toList();
@@ -491,43 +449,14 @@ class AppCookieManager extends Interceptor {
         .where((cookie) => cookie.isNotEmpty)
         .toList(growable: false);
 
-    final locationHeader = response.headers.value(HttpHeaders.locationHeader);
-    final requestUri = response.requestOptions.uri;
-    final hasAuthSessionToken = flattenedSetCookies.any(
-      (header) => header.toLowerCase().startsWith('auth.session-token='),
-    );
-    if (hasAuthSessionToken) {
-      debugPrint(
-        '[CookieManager] auth.session-token Set-Cookie from '
-        '${response.requestOptions.method} ${requestUri.toString()} '
-        '(status=${response.statusCode}, location=$locationHeader, '
-        'allowRedirectSetCookie=${response.requestOptions.spec.allowRedirectSetCookie})',
-      );
-      for (final header in flattenedSetCookies.where(
-        (item) => item.toLowerCase().startsWith('auth.session-token='),
-      )) {
-        debugPrint('[CookieManager] auth.session-token raw: $header');
-      }
-    }
-
     final List<Cookie> cookies = flattenedSetCookies
         .map((str) => Cookie.fromSetCookieValue(str))
         .toList();
 
-    final isCfChallengePlatform = _isCfChallengePlatformRequest(
-      response.requestOptions,
-    );
     final filteredCookies = <Cookie>[];
     final filteredSetCookieHeaders = <String>[];
     for (var i = 0; i < cookies.length; i++) {
       final cookie = cookies[i];
-      if (isCfChallengePlatform && !_isCloudflareCookieName(cookie.name)) {
-        debugPrint(
-          '[CookieManager] drop non-CF cookie from challenge-platform response: '
-          '${cookie.name}, uri=${response.requestOptions.uri}',
-        );
-        continue;
-      }
 
       final isSessionCookie =
           cookie.name == '_t' || cookie.name == '_forum_session';
@@ -613,25 +542,9 @@ class AppCookieManager extends Interceptor {
         ? cookieJar as EnhancedPersistCookieJar
         : null;
 
-    // 路径判别 (v0.4.0):
-    // - 路径 A (默认): 全部写 jar, 后续 sweep 同步到 WV
-    // - 路径 B (WebViewHttpAdapter): critical cookies 跳过 jar 写入,
-    //   后续 sweep 从 WV 反向同步到 jar (WV 已自写)
-    final isPathB = response.requestOptions.extra[_viaExtraKey] == _viaAdapter;
+    final cookiesToSaveToJar = filteredCookies;
+    final headersToSaveToJar = filteredSetCookieHeaders;
     final criticalNames = SessionCookieSentinel.criticalCookieNames;
-
-    final cookiesToSaveToJar = <Cookie>[];
-    final headersToSaveToJar = <String>[];
-    for (var i = 0; i < filteredCookies.length; i++) {
-      final cookie = filteredCookies[i];
-      final isCritical = criticalNames.contains(cookie.name);
-      // 路径 B 时跳过 critical cookies 的 jar 写入 (boundary_sync 反向同步)
-      // 注: 这里仍按 critical 判断 — boundary_sync_service 也是按
-      // critical 集合做 WV→jar 同步,两者必须配对。
-      if (isPathB && isCritical) continue;
-      cookiesToSaveToJar.add(cookie);
-      headersToSaveToJar.add(filteredSetCookieHeaders[i]);
-    }
 
     if (cookiesToSaveToJar.isNotEmpty) {
       if (enhancedJar != null) {
@@ -660,41 +573,25 @@ class AppCookieManager extends Interceptor {
       reason: 'dio_response',
     );
 
-    if (hasAuthSessionToken) {
-      debugPrint(
-        '[CookieManager] auth.session-token primary save uri: '
-        '${resolvedUri.toString()} (pathB=$isPathB)',
-      );
-    }
 
     // dio→WebView 增量同步（仅路径 A）：critical cookie 的新值立即推 WebView。
     // 破除 "WV 只有 1 份旧值 → sweep ensureUnique 直接 noop 不更新" 的死角，
     // 避免必须重启 priming 才同步（用户反馈的 dio→WV 不及时）。删除指令交给
     // 下面的 sweep delete 处理。
-    if (!isPathB) {
-      for (var i = 0; i < filteredCookies.length; i++) {
-        final cookie = filteredCookies[i];
-        if (!criticalNames.contains(cookie.name)) continue;
-        // cf_clearance 只在 WebView 中由 CF 更新,Dio 侧永远不产新值——
-        // 绝不从 Dio 侧回推它到 WebView(会丢 Partitioned 造非分区副本)。
-        if (cookie.name == 'cf_clearance') continue;
-        if (_intentForCookie(cookie) == SweepIntent.delete) continue;
-        final rawSetCookie =
-            await _canonicalAuthSetCookieHeaderIfManaged(cookie.name) ??
-            filteredSetCookieHeaders[i];
-        await RawCookieWriter.instance.setRawCookie(
-          resolvedUri.toString(),
-          rawSetCookie,
-          writeSharedStorage: cookie.name != 'cf_clearance',
-        );
-      }
+    for (var i = 0; i < filteredCookies.length; i++) {
+      final cookie = filteredCookies[i];
+      if (!criticalNames.contains(cookie.name)) continue;
+      if (_intentForCookie(cookie) == SweepIntent.delete) continue;
+      final rawSetCookie =
+          await _canonicalAuthSetCookieHeaderIfManaged(cookie.name) ??
+          filteredSetCookieHeaders[i];
+      await RawCookieWriter.instance.setRawCookie(
+        resolvedUri.toString(),
+        rawSetCookie,
+      );
     }
 
-    // 对响应里 *所有* cookie 触发 sweep (不再按 critical 过滤):
-    // - 路径 A: sweep 内部从 jar 读 winner 写 WV (保证两端一致)
-    // - 路径 B: sweep 内部从 WV 读 winner 反向写 jar (WV 已自写)
-    // 全量 sweep 是为了不漏掉新业务 cookie (如 LDC/CDK 等)。
-    // 同步等所有 sweep 完成,保证 next handler 时两端一致。
+    // 保持已登录页面的 WebView 与服务器下发的 Cookie 一致。
     if (filteredCookies.isNotEmpty) {
       final sweepFutures = filteredCookies.map((cookie) {
         return SessionCookieSentinel.instance.sweep(
@@ -721,12 +618,6 @@ class AppCookieManager extends Interceptor {
       await Future.wait(
         locations.map((location) async {
           final redirectUri = baseUri.resolve(location);
-          if (hasAuthSessionToken) {
-            debugPrint(
-              '[CookieManager] auth.session-token redirect save uri: '
-              '${redirectUri.toString()}',
-            );
-          }
           await cookieJar.saveFromResponse(redirectUri, filteredCookies);
           final redirectAuthIntents = _finalAuthCookieIntents(filteredCookies);
           await _deleteAuthCookieVariantsIfManaged(

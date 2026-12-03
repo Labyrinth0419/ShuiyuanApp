@@ -5,10 +5,6 @@ import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../browser_trust_coordinator.dart';
-import '../../cf_challenge_service.dart';
-import '../exceptions/api_exception.dart';
-import '../cookie/cookie_jar_service.dart';
 import '../flux_request_spec.dart';
 import '../request_scheduler_config.dart';
 
@@ -175,27 +171,6 @@ class RequestSchedulerInterceptor extends Interceptor {
       return;
     }
 
-    // CF 验证进行中时冻结所有业务请求，模拟"网页 CF 403 直接停滞"的语义，
-    // 避免挑战完成瞬间一次性 flush 心跳/poll/timings 触发服务端 429，
-    // 同时也能防止用户在验证弹窗期间触发的请求带着旧 cf_clearance 又判 403
-    // 进入挑战循环。
-    //
-    // 仅 CfChallengeInterceptor 内部 retry（标记 skipCfBlock=true）能绕过。
-    if (!options.spec.skipCfBlock &&
-        CfChallengeService().isVerifying) {
-      handler.reject(
-        DioException(
-          requestOptions: options,
-          type: DioExceptionType.cancel,
-          error: CfChallengeException(silentBlockedDuringChallenge: true),
-        ),
-        true,
-      );
-      return;
-    }
-
-    await _waitForBrowserTrustIfNeeded(options);
-
     final state = _stateFor(options);
     final priority = _inferPriority(options);
     final maxConcurrent = RequestSchedulerConfig.maxConcurrent;
@@ -322,21 +297,4 @@ class RequestSchedulerInterceptor extends Interceptor {
     });
   }
 
-  Future<void> _waitForBrowserTrustIfNeeded(RequestOptions options) async {
-    // CF 验证自身的重试请求不等信任门(避免与验证流程互锁)。
-    // challenge-platform 请求现全部在 WebView 内发起,不经过 dio,
-    // 故此处不再需要判定它。
-    if (options.spec.skipCfBlock) {
-      return;
-    }
-
-    final host = options.uri.host;
-    if (host.isEmpty || !CookieJarService.matchesAppHost(host)) {
-      return;
-    }
-
-    await BrowserTrustCoordinator.instance.waitForActiveBrowserTrust(
-      reason: '${options.method.toUpperCase()} ${options.uri}',
-    );
-  }
 }

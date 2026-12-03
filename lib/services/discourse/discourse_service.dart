@@ -31,17 +31,12 @@ import '../../constants.dart';
 import '../../providers/message_bus_providers.dart';
 import '../auth_session.dart';
 import '../auth_issue_notice_service.dart';
-import '../cf_clearance_refresh_service.dart';
 import '../network/cookie/csrf_token_service.dart';
 import '../network/cookie/app_cookie_manager.dart';
 import '../network/cookie/cookie_jar_service.dart';
 import '../network/cookie/boundary_sync_service.dart';
 import '../network/cookie/session_snapshot.dart';
-import '../cf_challenge_service.dart';
-import '../cf_clearance_authority.dart';
 import '../message_bus_service.dart';
-import '../network/adapters/webview_http_adapter.dart';
-import '../network/webview/webview_adapter_settings_service.dart';
 import '../login_ready_coordinator.dart';
 import '../network/discourse_dio.dart';
 import '../network/flux_request_spec.dart';
@@ -86,7 +81,6 @@ abstract class _DiscourseServiceBase {
   ResilientSecureStorage get _storage;
   CsrfTokenService get _cookieSync;
   CookieJarService get _cookieJar;
-  CfChallengeService get _cfChallenge;
 
   String? get _tToken;
   set _tToken(String? value);
@@ -109,8 +103,6 @@ abstract class _DiscourseServiceBase {
   ValueNotifier<User?> get currentUserNotifier;
   StreamController<String> get _authErrorController;
   StreamController<void> get _authStateController;
-  // ignore: unused_element
-  StreamController<void> get _cfChallengeController;
   Map<String, ResolvedUploadUrl> get _urlCache;
 
   bool get isAuthenticated;
@@ -160,8 +152,6 @@ class DiscourseService extends _DiscourseServiceBase
   final CsrfTokenService _cookieSync = CsrfTokenService();
   @override
   final CookieJarService _cookieJar = CookieJarService();
-  @override
-  final CfChallengeService _cfChallenge = CfChallengeService();
 
   @override
   String? _tToken;
@@ -194,9 +184,6 @@ class DiscourseService extends _DiscourseServiceBase
   final _authStateController = StreamController<void>.broadcast();
   Stream<void> get authStateStream => _authStateController.stream;
 
-  @override
-  final _cfChallengeController = StreamController<void>.broadcast();
-  Stream<void> get cfChallengeStream => _cfChallengeController.stream;
 
   @override
   final Map<String, ResolvedUploadUrl> _urlCache = {};

@@ -112,6 +112,5 @@ just release -- minor --dry-run
 ```bash
 just release-check
 dart run tool/project_tasks.dart release:prepare
-dart run tool/project_tasks.dart native:prepare ios --release
 dart run tool/flutterw.dart build ios --release --no-codesign
 ```

@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/topic_card_style.dart';
 import '../navigation/nav_action_bus.dart';
 import '../services/network/request_scheduler_config.dart';
-import '../services/cf_challenge_service.dart';
 import '../services/crash_context_reporter.dart';
 import '../utils/blocked_user_filter.dart';
 import '../widgets/topic/topic_card_layout.dart';
@@ -153,7 +152,6 @@ class AppPreferences {
   final bool clearCacheOnExit;
 
   /// 拦截到 CF 盾时自动弹出验证页面
-  final bool autoCfChallenge;
 
   /// 相关链接默认展开
   final bool expandRelatedLinks;
@@ -301,7 +299,6 @@ class AppPreferences {
     required this.exitOnSingleBack,
     required this.hideBarOnScroll,
     required this.clearCacheOnExit,
-    required this.autoCfChallenge,
     required this.expandRelatedLinks,
     required this.aiSwipeEntry,
     this.useRichComposer = false,
@@ -363,7 +360,6 @@ class AppPreferences {
     bool? exitOnSingleBack,
     bool? hideBarOnScroll,
     bool? clearCacheOnExit,
-    bool? autoCfChallenge,
     bool? expandRelatedLinks,
     bool? aiSwipeEntry,
     bool? useRichComposer,
@@ -426,7 +422,6 @@ class AppPreferences {
       exitOnSingleBack: exitOnSingleBack ?? this.exitOnSingleBack,
       hideBarOnScroll: hideBarOnScroll ?? this.hideBarOnScroll,
       clearCacheOnExit: clearCacheOnExit ?? this.clearCacheOnExit,
-      autoCfChallenge: autoCfChallenge ?? this.autoCfChallenge,
       expandRelatedLinks: expandRelatedLinks ?? this.expandRelatedLinks,
       aiSwipeEntry: aiSwipeEntry ?? this.aiSwipeEntry,
       useRichComposer: useRichComposer ?? this.useRichComposer,
@@ -515,7 +510,6 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
   static const String _exitOnSingleBackKey = 'pref_exit_on_single_back';
   static const String _hideBarOnScrollKey = 'pref_hide_bar_on_scroll';
   static const String _clearCacheOnExitKey = 'pref_clear_cache_on_exit';
-  static const String _autoCfChallengeKey = 'pref_auto_cf_challenge';
   static const String _expandRelatedLinksKey = 'pref_expand_related_links';
   static const String _aiSwipeEntryKey = 'pref_ai_swipe_entry';
   static const String _useRichComposerKey = 'pref_use_rich_composer';
@@ -602,7 +596,6 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
           exitOnSingleBack: _prefs.getBool(_exitOnSingleBackKey) ?? false,
           hideBarOnScroll: _prefs.getBool(_hideBarOnScrollKey) ?? true,
           clearCacheOnExit: _prefs.getBool(_clearCacheOnExitKey) ?? false,
-          autoCfChallenge: _prefs.getBool(_autoCfChallengeKey) ?? true,
           expandRelatedLinks: _prefs.getBool(_expandRelatedLinksKey) ?? false,
           aiSwipeEntry: _prefs.getBool(_aiSwipeEntryKey) ?? false,
           useRichComposer: _prefs.getBool(_useRichComposerKey) ?? false,
@@ -683,11 +676,6 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
       ) {
     isPortraitLocked = state.portraitLock;
     TopicCardStyleScope.current = state.topicCardStyle;
-    CfChallengeService().autoVerifyEnabled = state.autoCfChallenge;
-    // CF 服务在「切兼容」询问里给用户第二条出路(关掉自动过盾),但它拿不到
-    // Riverpod 容器,也不该自己写 SharedPreferences —— 这里把持久化通道注入。
-    CfChallengeService().disableAutoVerifyRequest = () =>
-        setAutoCfChallenge(false);
     _syncSchedulerConfig();
   }
 
@@ -824,11 +812,6 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
     await _prefs.setBool(_clearCacheOnExitKey, enabled);
   }
 
-  Future<void> setAutoCfChallenge(bool enabled) async {
-    state = state.copyWith(autoCfChallenge: enabled);
-    await _prefs.setBool(_autoCfChallengeKey, enabled);
-    CfChallengeService().autoVerifyEnabled = enabled;
-  }
 
   Future<void> setExpandRelatedLinks(bool enabled) async {
     state = state.copyWith(expandRelatedLinks: enabled);

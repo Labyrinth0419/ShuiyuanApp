@@ -32,11 +32,9 @@ import 'package:common_ui/common_ui.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'services/network/cookie/csrf_token_service.dart';
-import 'services/network/system_proxy_service.dart';
 import 'services/network/cookie/cookie_devtools_extension.dart';
 import 'services/network/cookie/cookie_jar_service.dart';
 import 'services/network/cookie/cookie_store_observer.dart';
-import 'services/network/adapters/cronet_fallback_service.dart';
 import 'services/local_notification_service.dart';
 import 'services/data_management/cache_size_service.dart';
 import 'services/discourse_cache_manager.dart';
@@ -44,16 +42,7 @@ import 'services/toast_service.dart';
 import 'package:m3e_ui/m3e_ui.dart';
 import 'l10n/s.dart';
 
-import 'services/network/doh/network_settings_service.dart';
-import 'services/network/proxy/proxy_settings_service.dart';
-import 'services/network/rhttp/rhttp_settings_service.dart';
-import 'services/network/webview/webview_adapter_settings_service.dart';
 import 'services/eruda_settings_service.dart';
-import 'package:rhttp/rhttp.dart' as rhttp;
-import 'services/network/vpn_auto_toggle_service.dart';
-import 'services/network/doh_proxy/proxy_certificate.dart';
-import 'services/cf_challenge_logger.dart';
-import 'services/browser_trust_coordinator.dart';
 import 'services/update_service.dart';
 import 'services/update_checker_helper.dart';
 import 'package:fluxdo_render/fluxdo_render.dart'
@@ -94,7 +83,6 @@ import 'utils/time_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ai_model_manager/ai_model_manager.dart';
 import 'services/app_logger.dart';
-import 'services/network/adapters/platform_adapter.dart';
 import 'providers/preferences_provider.dart';
 import 'providers/theme_provider.dart';
 import 'package:dynamic_color/dynamic_color.dart';
@@ -119,12 +107,6 @@ import 'providers/shortcut_provider.dart';
 import 'widgets/keyboard_shortcut_handler.dart';
 import 'utils/platform_utils.dart';
 import 'utils/discourse_url_parser.dart';
-
-/// 初始化 rhttp Rust runtime
-Future<bool> _initRhttp() async {
-  await rhttp.Rhttp.init();
-  return true;
-}
 
 /// 应用 Android 屏幕刷新率偏好。
 /// 偏好值 0 表示跟随系统（auto），非 0 则按目标刷新率从 supported 中选最匹配的 mode。
@@ -264,7 +246,6 @@ Future<void> main() async {
     SharedPreferences.getInstance(),
     AppConstants.initUserAgent(),
     LogWriter.init(),
-    ProxyCertificate.initialize(),
     // Windows 深链协议注册(discourse:// / shuiyuanapp://):写 HKCU 免管理员,
     // 幂等,失败不阻塞启动。其他平台由清单/plist 声明,此调用为 no-op。
     if (Platform.isWindows) ensureWindowsProtocolsRegistered(),
@@ -353,12 +334,9 @@ Future<void> main() async {
   // 阶段 2：依赖 prefs 的步骤并行
   final crashlyticsEnabled = prefs.getBool('pref_crashlytics') ?? true;
   final developerMode = prefs.getBool('developer_mode') ?? false;
-  CfChallengeLogger.setEnabled(developerMode);
   // 开发者模式下 debug 级日志落盘（高频追踪信息）
   AppLogger.setVerbose(developerMode);
   await Future.wait([
-    CronetFallbackService.instance.initialize(prefs),
-    ProxySettingsService.instance.initialize(prefs),
     if (Platform.isAndroid)
       MethodChannel(
         'com.github.labyrinth0419.shuiyuanapp/crashlytics',
@@ -366,56 +344,8 @@ Future<void> main() async {
   ]);
   // 跟随同一开关:关闭时导航上下文也不再上报
   CrashContextReporter.setEnabled(Platform.isAndroid && crashlyticsEnabled);
-  // rhttp (Rust reqwest) 初始化：在 ProxySettingsService 之后、NetworkSettingsService 之前
-  await RhttpSettingsService.instance.initialize(prefs);
-  // WebView 适配器设置
-  await WebViewAdapterSettingsService.instance.initialize(prefs);
-  // Eruda 调试控制台开关 (默认关)
   await ErudaSettingsService.instance.initialize(prefs);
-  try {
-    final rhttp = await Future.any([
-      _initRhttp(),
-      Future.delayed(const Duration(seconds: 5), () => false),
-    ]);
-    if (rhttp != true) {
-      debugPrint('[rhttp] 初始化超时或失败');
-      await RhttpSettingsService.instance.forceDisable();
-    }
-  } catch (e) {
-    debugPrint('[rhttp] 初始化异常: $e');
-    await RhttpSettingsService.instance.forceDisable();
-  }
-
-  // Windows 固定系统代理必须先于本地 DoH/WebView 网关读取，网关才能按
-  // 「应用代理 > 系统代理 > 直连」选择首次启动的上游出口。
-  if (Platform.isWindows) {
-    SystemProxyService.instance.start();
-  }
-  await NetworkSettingsService.instance.initialize(prefs);
-  // WindowsWebViewEnvironmentService 必须等 NetworkSettingsService 把本次
-  // 会话真正要用的代理端口定下来之后再创建 Environment。之前放在最早那批
-  // 并行初始化里,等的是"猜的"8s 超时——NetworkSettingsService 前面还排
-  // 着 rhttp(自己就留了最多 5s 预算)等好几个服务,8s 经常等不到真实端口
-  // 就用旧端口摆烂,导致 WebView2 全程连着一个不存在的代理、CF 验证怎么
-  // 也过不去。现在严格排在 NetworkSettingsService 完全初始化(本地代理
-  // 已经启动、setProxy() 已经真正调用过)之后再建,proxyDecision 这时
-  // 早就 complete 了,创建时直接读到确定值,不用再赌超时。
-  if (Platform.isWindows) {
-    await WindowsWebViewEnvironmentService.instance.initialize();
-  }
-  VpnAutoToggleService.instance.initialize(prefs);
-  try {
-    final initialConnectivity =
-        await ConnectivityService.safeCheckConnectivity();
-    await VpnAutoToggleService.instance.syncInitialState(initialConnectivity);
-  } catch (e) {
-    debugPrint('[Main] 初始 VPN 状态同步失败: $e');
-  }
-
-  // 必须等 DoH / 系统代理 / VPN 自动切换全部落定后再预热 Cookie。
-  // Windows 设置本地代理会销毁并重建 WebView2 Environment；若提前预热，
-  // 任务会继续操作已销毁的旧环境并反复重试，显著拉长开屏时间。
-  BrowserTrustCoordinator.instance.prepareStartup(reason: 'startup');
+  if (Platform.isWindows) await WindowsWebViewEnvironmentService.instance.initialize();
 
   // 初始化下载服务（依赖网络栈已就绪）
   DownloadService().initialize();
@@ -443,14 +373,6 @@ Future<void> main() async {
   if (Platform.isAndroid) {
     unawaited(_applyAndroidDisplayMode(prefs));
   }
-
-  // 提前触发预加载数据请求，与 runApp 并行执行。
-  // PreheatGate 中的 ensurePreloaded() 会复用这个已在进行的请求。
-  unawaited(
-    BrowserTrustCoordinator.instance
-        .ensurePreloaded(reason: 'startup')
-        .catchError((Object _) {}),
-  );
 
   // 记录应用启动日志
   LogWriter.instance.write({
@@ -562,9 +484,6 @@ Future<void> main() async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         aiSharedPreferencesProvider.overrideWithValue(prefs),
-        aiDioAdapterFactoryProvider.overrideWithValue(
-          createExternalHttpAdapter,
-        ),
         // 内置 PromptPreset 列表：在 override 函数内 watch localeProvider，
         // locale 切换时整个 builtInPresetsProvider 重建 → 下游
         // promptPresetListProvider 的 StateNotifier 重新构造 → preset i18n
@@ -1000,7 +919,6 @@ class _MainPageState extends ConsumerState<MainPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // 标记应用已就绪（MainPage 在 PreheatGate 之后才挂载）
       ref.read(appReadyProvider.notifier).state = true;
-      BrowserTrustCoordinator.instance.setNavigatorContext(context);
 
       // 初始化 Deep Link 服务
       DeepLinkService.instance.initialize(context);
@@ -1053,13 +971,7 @@ class _MainPageState extends ConsumerState<MainPage>
       previous,
       next,
     ) {
-      final previousUser = previous?.value;
       final user = next.value;
-      if (previousUser == null && user != null) {
-        BrowserTrustCoordinator.instance.startClearanceRefresh(
-          reason: 'current_user_ready',
-        );
-      }
       if (user != null && !_messageBusInitialized) {
         _messageBusInitialized = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1279,7 +1191,6 @@ class _MainPageState extends ConsumerState<MainPage>
       _resumeDebounceTimer?.cancel();
       _resumeDebounceTimer = null;
       _enterBackground();
-      BrowserTrustCoordinator.instance.pauseForBackground();
     } else if (state == AppLifecycleState.resumed) {
       // 延迟执行，避免系统配置变更（主题切换等）触发的假 resume
       _resumeDebounceTimer?.cancel();
@@ -1323,15 +1234,11 @@ class _MainPageState extends ConsumerState<MainPage>
       }
       if (!mounted) return;
       ref.invalidate(notificationListProvider);
-      // 检查 DOH 代理是否在后台期间失效，若失效则自动重启
-      NetworkSettingsService.instance.ensureProxyAlive();
       // 回到前台时主动检查连通性（等同 Discourse 的 visibilitychange）
       unawaited(ConnectivityService().check());
       unawaited(_checkClipboardTopicLink());
     } catch (e) {
       debugPrint('[MainPage] 恢复前台失败: $e');
-    } finally {
-      BrowserTrustCoordinator.instance.resumeFromBackground(reason: 'resume');
     }
   }
 

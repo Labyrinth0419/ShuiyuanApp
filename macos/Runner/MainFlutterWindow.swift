@@ -76,30 +76,6 @@ class MainFlutterWindow: NSWindow {
       }
     }
 
-    // 注册代理 CA 证书 channel（原生层 SSL challenge 拦截）
-    let proxyCertChannel = FlutterMethodChannel(
-      name: "com.shuiyuanapp/proxy_cert",
-      binaryMessenger: flutterViewController.engine.binaryMessenger
-    )
-    proxyCertChannel.setMethodCallHandler { (call, result) in
-      switch call.method {
-      case "setCaCertPem":
-        guard let pem = call.arguments as? String else {
-          result(false)
-          return
-        }
-        let trusted = DohProxyCertHandler.shared.setCaCertPem(pem)
-        result(trusted)
-      case "isCaTrusted":
-        result(DohProxyCertHandler.shared.isCaTrusted())
-      case "clear":
-        DohProxyCertHandler.shared.clearCaCert()
-        result(true)
-      default:
-        result(FlutterMethodNotImplemented)
-      }
-    }
-
     // Raw Set-Cookie 写入通道
     // 注册在这里(而非 AppDelegate.applicationDidFinishLaunching),
     // 因为 macOS 上 AppDelegate 那个时机 mainFlutterWindow 可能未就绪,

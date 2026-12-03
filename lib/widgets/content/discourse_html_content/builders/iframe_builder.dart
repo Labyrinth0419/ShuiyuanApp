@@ -328,8 +328,6 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
                 onWebViewCreated: (controller) {
                   WebViewSettings.registerJsErrorReporter(controller);
                 },
-                onReceivedServerTrustAuthRequest: (_, challenge) =>
-                    WebViewSettings.handleServerTrustAuthRequest(challenge),
                 // 允许 WebView 接收水平滑动手势
                 gestureRecognizers: {
                   Factory<HorizontalDragGestureRecognizer>(
