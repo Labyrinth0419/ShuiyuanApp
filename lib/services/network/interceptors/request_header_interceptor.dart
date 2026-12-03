@@ -22,12 +22,6 @@ class RequestHeaderInterceptor extends Interceptor {
     // 1. 设置 User-Agent
     options.headers['User-Agent'] = await AppConstants.getUserAgent();
 
-    // 2. 注入 Client Hints 请求头（Sec-CH-UA 系列，仅移动端可用）
-    final hints = AppConstants.clientHints;
-    if (hints != null) {
-      options.headers.addAll(hints);
-    }
-
     // 认证跳转和附件 CDN 不属于论坛，不能沿用论坛的 CSRF 头。
     if (!SiteConfig.isLoginReturnUri(options.uri)) {
       options.headers.removeWhere((name, _) => name.toLowerCase() == 'x-csrf-token');

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:ua_client_hints/ua_client_hints.dart';
 import 'config/site_customization.dart';
 import 'config/sites/shuiyuan.dart';
 import 'config/site_config.dart';
@@ -29,9 +28,6 @@ class AppConstants {
 
   /// 与原生层通信的系统信息 channel（目前只有 macOS 用到）
   static const MethodChannel _systemInfoChannel = MethodChannel('com.shuiyuanapp/system_info');
-
-  /// 缓存的 Client Hints 请求头（仅移动端可用）
-  static Map<String, String>? _cachedClientHints;
 
   /// 初始化 User-Agent（应用启动时调用一次）
   /// 获取 WebView 的真实 UA 并移除 wv 标识（解决 Google 登录问题）
@@ -59,7 +55,6 @@ class AppConstants {
         _cachedUserAgent = _buildDefaultUserAgent();
       }
       _uaCompleter.complete(_cachedUserAgent!);
-      await _initClientHints();
       return;
     }
 
@@ -80,9 +75,6 @@ class AppConstants {
       _cachedUserAgent = _buildDefaultUserAgent();
     }
     _uaCompleter.complete(_cachedUserAgent!);
-
-    // 初始化 Client Hints（仅 Android/iOS）
-    await _initClientHints();
   }
 
   static Future<String?> _getDesktopWebViewUserAgent() async {
@@ -142,24 +134,6 @@ class AppConstants {
       await headlessWebView?.dispose();
     }
   }
-
-  /// 初始化 User-Agent Client Hints 请求头
-  /// ua_client_hints 仅支持 Android/iOS，桌面端跳过
-  static Future<void> _initClientHints() async {
-    if (!Platform.isAndroid && !Platform.isIOS) return;
-    try {
-      final hints = await userAgentClientHintsHeader();
-      // 移除包自带的 User-Agent（我们用自己清理过的）
-      hints.remove('User-Agent');
-      _cachedClientHints = hints;
-      debugPrint('[AppConstants] Client Hints: $_cachedClientHints');
-    } catch (e) {
-      debugPrint('[AppConstants] 获取 Client Hints 失败: $e');
-    }
-  }
-
-  /// 获取缓存的 Client Hints 请求头（可能为 null）
-  static Map<String, String>? get clientHints => _cachedClientHints;
 
   /// 清理 WebView UA，使其看起来像普通浏览器，以通过 Google OAuth 检测
   ///
