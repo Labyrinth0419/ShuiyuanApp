@@ -23,6 +23,12 @@ cmake_policy(VERSION 3.14...3.25)
 # not be changed
 set(PLUGIN_NAME "flutter_inappwebview_windows_plugin")
 
+# 由嵌入应用选择是否在命名 Environment 的生命周期内复用 Cookie 控制器。
+if(INAPPWEBVIEW_REUSE_COOKIE_CONTROLLER)
+  set_property(SOURCE webview_environment/webview_environment.cpp APPEND
+    PROPERTY COMPILE_DEFINITIONS INAPPWEBVIEW_REUSE_COOKIE_CONTROLLER=1)
+endif()
+
 find_program(NUGET nuget)
 if(NOT NUGET)
   message(NOTICE "Nuget is not installed! The flutter_inappwebview_windows plugin requires it. Check https://inappwebview.dev/docs/intro#setup-windows")

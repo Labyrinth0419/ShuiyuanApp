@@ -61,6 +61,8 @@ add_subdirectory("runner")
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+# 保留一个不导航的后台控制器，避免浏览器进程反复启停阻塞 Flutter UI 线程。
+option(INAPPWEBVIEW_REUSE_COOKIE_CONTROLLER "复用命名 WebView2 环境的后台 Cookie 控制器" ON)
 include(flutter/generated_plugins.cmake)
 
 

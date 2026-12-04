@@ -2,6 +2,7 @@
 #define FLUTTER_INAPPWEBVIEW_PLUGIN_WEBVIEW_ENVIRONMENT_H_
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 #include <WebView2.h>
@@ -32,13 +33,17 @@ namespace flutter_inappwebview_plugin
     {
       return environment_;
     }
-    // without using a "temp" ICoreWebView2 for CookieManager and other possible usage, the onBrowserProcessExited event will never be called
-    void useTempWebView(const std::function<void(wil::com_ptr<ICoreWebView2Controller>, wil::com_ptr<ICoreWebView2>)> completionHandler) const;
+    // 非空 controller 的所有权交给调用方；复用时只借出 WebView，不关闭它。
+    using CookieViewCallback = std::function<void(wil::com_ptr<ICoreWebView2Controller>, wil::com_ptr<ICoreWebView2>)>;
+    void withCookieWebView(CookieViewCallback callback);
     bool isInterfaceSupported(const std::string& interfaceName) const;
     void getProcessInfos(const std::function<void(std::vector<std::shared_ptr<BrowserProcessInfo>>)> completionHandler) const;
     std::optional<std::string> getFailureReportFolderPath() const;
 
   private:
+    void createHiddenController(CookieViewCallback callback) const;
+    struct CookieHost;
+    std::shared_ptr<CookieHost> cookieHost_;
     wil::com_ptr<ICoreWebView2Environment> environment_;
     EventRegistrationToken processInfosChangedToken_ = { 0 };
     EventRegistrationToken browserProcessExitedToken_ = { 0 };

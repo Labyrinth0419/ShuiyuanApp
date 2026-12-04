@@ -210,9 +210,9 @@ namespace flutter_inappwebview_plugin
       callback(nullptr, inAppWebView->webView, false);
     }
     else {
-      webViewEnvironment->useTempWebView([this, callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
+      webViewEnvironment->withCookieWebView([this, callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
         {
-          callback(webViewController, webView, true);
+          callback(webViewController, webView, webViewController != nullptr);
         });
     }
   }
@@ -298,9 +298,9 @@ namespace flutter_inappwebview_plugin
       callback(nullptr, inAppWebView->webView, false);
     }
     else {
-      webViewEnvironment->useTempWebView([callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
+      webViewEnvironment->withCookieWebView([callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
         {
-          callback(webViewController, webView, true);
+          callback(webViewController, webView, webViewController != nullptr);
         });
     }
   }
@@ -384,9 +384,9 @@ namespace flutter_inappwebview_plugin
       callback(nullptr, inAppWebView->webView, false);
     }
     else {
-      webViewEnvironment->useTempWebView([callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
+      webViewEnvironment->withCookieWebView([callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
         {
-          callback(webViewController, webView, true);
+          callback(webViewController, webView, webViewController != nullptr);
         });
     }
   }
@@ -456,9 +456,9 @@ namespace flutter_inappwebview_plugin
       callback(nullptr, inAppWebView->webView, false);
     }
     else {
-      webViewEnvironment->useTempWebView([callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
+      webViewEnvironment->withCookieWebView([callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
         {
-          callback(webViewController, webView, true);
+          callback(webViewController, webView, webViewController != nullptr);
         });
     }
   }
@@ -545,9 +545,9 @@ namespace flutter_inappwebview_plugin
         }
       };
 
-    webViewEnvironment->useTempWebView([callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
+    webViewEnvironment->withCookieWebView([callback](wil::com_ptr<ICoreWebView2Controller> webViewController, wil::com_ptr<ICoreWebView2> webView)
       {
-        callback(webViewController, webView, true);
+        callback(webViewController, webView, webViewController != nullptr);
       });
   }
 

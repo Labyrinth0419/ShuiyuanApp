@@ -172,7 +172,77 @@ namespace flutter_inappwebview_plugin
     }
   }
 
-  void WebViewEnvironment::useTempWebView(const std::function<void(wil::com_ptr<ICoreWebView2Controller>, wil::com_ptr<ICoreWebView2>)> completionHandler) const
+  struct WebViewEnvironment::CookieHost {
+    wil::com_ptr<ICoreWebView2Controller> controller;
+    wil::com_ptr<ICoreWebView2> view;
+    std::vector<CookieViewCallback> pending;
+    EventRegistrationToken failureToken{};
+    bool invalid = false;
+
+    void close() {
+      if (view) view->remove_ProcessFailed(failureToken);
+      if (controller) controller->Close();
+      view = nullptr;
+      controller = nullptr;
+      invalid = false;
+    }
+
+    ~CookieHost() {
+      close();
+      for (auto& callback : pending) callback(nullptr, nullptr);
+    }
+  };
+
+  void WebViewEnvironment::withCookieWebView(CookieViewCallback callback)
+  {
+#if defined(INAPPWEBVIEW_REUSE_COOKIE_CONTROLLER)
+    // 仅显式持有 Environment 的宿主选择此行为；默认 Environment 仍可在最后一个页面关闭后退出。
+    if (id != "-1") {
+      if (!cookieHost_) cookieHost_ = std::make_shared<CookieHost>();
+      auto& host = *cookieHost_;
+      if (host.invalid) host.close();
+      if (host.view) {
+        callback(nullptr, host.view);
+        return;
+      }
+      host.pending.emplace_back(std::move(callback));
+      if (host.pending.size() > 1) return;
+      std::weak_ptr<CookieHost> weak = cookieHost_;
+      createHiddenController([weak](wil::com_ptr<ICoreWebView2Controller> controller, wil::com_ptr<ICoreWebView2> view) {
+        auto host = weak.lock();
+        if (!host) {
+          if (controller) controller->Close();
+          return;
+        }
+        if (controller && view) {
+          host->controller = std::move(controller);
+          host->view = view;
+          if (auto v19 = view.try_query<ICoreWebView2_19>()) {
+            v19->put_MemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+          }
+          view->add_ProcessFailed(Callback<ICoreWebView2ProcessFailedEventHandler>(
+            [weak](ICoreWebView2* sender, ICoreWebView2ProcessFailedEventArgs* args) -> HRESULT {
+              COREWEBVIEW2_PROCESS_FAILED_KIND kind;
+              if (SUCCEEDED(args->get_ProcessFailedKind(&kind)) &&
+                  (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED ||
+                   kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED)) {
+                // 不在 WebView2 自己的回调中销毁 controller，下次借用时再换新。
+                if (auto host = weak.lock(); host && sender == host->view.get()) host->invalid = true;
+              }
+              return S_OK;
+            }).Get(), &host->failureToken);
+        }
+        std::vector<CookieViewCallback> pending;
+        pending.swap(host->pending);
+        for (auto& cb : pending) cb(nullptr, host->view);
+      });
+      return;
+    }
+#endif
+    createHiddenController(std::move(callback));
+  }
+
+  void WebViewEnvironment::createHiddenController(CookieViewCallback completionHandler) const
   {
     auto hwnd = plugin->webViewEnvironmentManager->getHWND();
     if (!hwnd) {
@@ -183,19 +253,15 @@ namespace flutter_inappwebview_plugin
     }
 
     auto hr = environment_->CreateCoreWebView2Controller(hwnd, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-      [this, completionHandler](HRESULT result, wil::com_ptr<ICoreWebView2Controller> controller) -> HRESULT
+      [completionHandler](HRESULT result, wil::com_ptr<ICoreWebView2Controller> controller) -> HRESULT
       {
-        if (succeededOrLog(result)) {
-          controller->put_IsVisible(false);
-
-          wil::com_ptr<ICoreWebView2> webView_;
-          controller->get_CoreWebView2(&webView_);
-
-          if (completionHandler) {
-            completionHandler(std::move(controller), std::move(webView_));
-          }
+        wil::com_ptr<ICoreWebView2> view;
+        if (succeededOrLog(result) && controller && succeededOrLog(controller->put_IsVisible(false)) &&
+            succeededOrLog(controller->get_CoreWebView2(&view)) && view) {
+          completionHandler(std::move(controller), std::move(view));
         }
-        else if (completionHandler) {
+        else {
+          if (controller) controller->Close();
           completionHandler(nullptr, nullptr);
         }
         return S_OK;
@@ -320,6 +386,7 @@ namespace flutter_inappwebview_plugin
         environment8->remove_ProcessInfosChanged(processInfosChangedToken_);
       }
     }
+    cookieHost_.reset();
     environment_ = nullptr;
   }
 }
