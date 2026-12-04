@@ -167,8 +167,10 @@ class _RenderTopicCard extends RenderBox
   set layoutData(TopicCardLayout v) {
     if (identical(_layout, v) && _seenRevision == v.revision) return;
     _layout = v;
+    _layout.refreshTime();
     _seenRevision = v.revision;
     markNeedsLayout();
+    markNeedsSemanticsUpdate();
   }
 
   bool _paintStaticAvatar;
@@ -178,19 +180,19 @@ class _RenderTopicCard extends RenderBox
     markNeedsPaint();
   }
 
-  /// 在屏订阅分钟心跳:跳一次即原地重排本卡(时间串换新)并重绘。
-  /// attach/detach 管理生命周期 —— 滚出 cacheExtent 即退订,离屏卡
-  /// 靠 obtain 的分钟代惰性换新,全 app 每分钟只有在屏的十几张卡
-  /// 各付一次 ~1ms 重排,发生在无滚动的静止帧
+  /// 离屏期间不计时；重新挂载或分钟变化时，检查时间标签是否真的过期。
   void _onClockTick() {
     _layout.refreshTime();
+    if (_seenRevision == _layout.revision) return;
     _seenRevision = _layout.revision;
     markNeedsLayout();
+    markNeedsSemanticsUpdate();
   }
 
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
+    _onClockTick();
     RelativeTimeClock.instance.addListener(_onClockTick);
   }
 

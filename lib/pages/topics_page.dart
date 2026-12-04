@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:math' show min;
 import 'dart:ui' as ui show lerpDouble;
 
 import 'package:flutter/foundation.dart' hide Category;
@@ -26,6 +27,7 @@ import '../models/search_filter.dart';
 import '../widgets/common/notification_icon_button.dart';
 import '../widgets/common/anchor_guard_sliver.dart';
 import '../widgets/topic/topic_list_skeleton.dart';
+import '../widgets/topic/topic_list_edge_fade.dart';
 import '../widgets/topic/keyword_filter_hint_bar.dart';
 import '../widgets/topic/topic_filter_menu.dart';
 import '../widgets/common/topic_badges.dart';
@@ -1753,17 +1755,25 @@ class _TopicsPageState extends ConsumerState<TopicsPage>
     // 每个 tab 的顶部 inset 跟随各自的标签行有无（与头部可折叠量的
     // 计算同源，该 tab 激活时两者必然一致）
     final tags = ref.watch(tabTagsProvider(categoryId));
+    final controller = _listControllerFor(categoryId);
+    final topInset = _collapsibleExtentFor(_visiblePinnedIds, tags);
     return Padding(
-      padding: const EdgeInsets.only(left: 12, right: 12),
-      child: _TopicList(
-        key: ValueKey(categoryId),
-        categoryId: categoryId,
-        categoryMap: categoryMap,
-        scrollController: _listControllerFor(categoryId),
-        topInset: _collapsibleExtentFor(_visiblePinnedIds, tags),
-        headerController: _headerController,
-        onLoginRequired: _goToLogin,
-        parentActive: widget.isActive,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      // 只在列表层测量一次；侧栏、分屏和窗口缩放都会改变这里的约束。
+      child: LayoutBuilder(
+        builder: (context, constraints) => _TopicList(
+          key: ValueKey(categoryId),
+          cardWidth: Responsive.isMobile(context)
+              ? constraints.maxWidth
+              : min(constraints.maxWidth, Breakpoints.maxContentWidth),
+          categoryId: categoryId,
+          categoryMap: categoryMap,
+          scrollController: controller,
+          topInset: topInset,
+          headerController: _headerController,
+          onLoginRequired: _goToLogin,
+          parentActive: widget.isActive,
+        ),
       ),
     );
   }
@@ -2063,76 +2073,6 @@ class _ChipFlightLabel extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// 列表顶部消隐纱：画在每个 tab 列表自身的 ClipRRect 内 —— 随横滑
-/// 一起移动（header 固定层版本在收起态罩住列表顶端 = 横滑"冻结带"
-/// + 糊掉包裹圆角，已废）。
-///
-/// 位置钉在头部下缘（seam = visibleExtentFor，逐帧跟随收放），
-/// 强度 = 本列表内容顶边越过 seam 的深度（8px 呼吸位内 0→1）：
-/// - 展开态静止在顶：内容顶边在 seam 下方呼吸位里，强度 0，首卡
-///   无纱（"顶部不应该有羽化"）
-/// - 收放 1:1 擦洗：内容顶边贴呼吸位滑行不被裁，强度 0，首卡圆角
-///   "顶上去"全程清晰;窗檐已删，chips 半高时不再有独立圆角弧在
-///   卡片上咬出豁口（"缺一块"）
-/// - 正常浏览（任意态深滚，内容真被 seam 裁切）：满强度 bg→透明
-///   消散，无硬切直角 —— composer 顶栏同款消散语言
-class _TopEdgeFade extends StatelessWidget {
-  const _TopEdgeFade({
-    required this.headerController,
-    required this.scrollController,
-    required this.topInset,
-  });
-
-  final _HeaderCollapseController headerController;
-  final ScrollController scrollController;
-  final double topInset;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).scaffoldBackgroundColor;
-    return ListenableBuilder(
-      listenable: Listenable.merge([headerController, scrollController]),
-      builder: (context, _) {
-        final seam = headerController.visibleExtentFor(topInset);
-        final collapsed = topInset - seam;
-        final pixels =
-            scrollController.hasClients &&
-                scrollController.positions.length == 1
-            ? scrollController.position.pixels
-            : 0.0;
-        final cut = ((pixels - collapsed) / 8.0).clamp(0.0, 1.0);
-        if (cut <= 0.004) return const SizedBox.shrink();
-        return Positioned(
-          top: seam,
-          left: 0,
-          right: 0,
-          height: 24,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  // 多停靠点近似 smoothstep（线性两点在梯度尾部有
-                  // 可感的"边"），整体强度随 cut
-                  colors: [
-                    color.withValues(alpha: cut),
-                    color.withValues(alpha: 0.85 * cut),
-                    color.withValues(alpha: 0.5 * cut),
-                    color.withValues(alpha: 0.15 * cut),
-                    color.withValues(alpha: 0.0),
-                  ],
-                  stops: const [0.0, 0.25, 0.5, 0.75, 1.0],
-                ),
-              ),
-            ),
           ),
         );
       },
@@ -2490,8 +2430,11 @@ class _TopicList extends ConsumerStatefulWidget {
   /// 头部下缘（visibleExtentFor），否则胶囊折叠时露 48px 空洞
   final _HeaderCollapseController headerController;
 
+  final double cardWidth;
+
   const _TopicList({
     super.key,
+    required this.cardWidth,
     required this.onLoginRequired,
     required this.scrollController,
     required this.topInset,
@@ -2981,6 +2924,7 @@ class _TopicListState extends ConsumerState<_TopicList>
 
         return TopicCardPrewarmScope(
           topics: topics,
+          layoutWidth: widget.cardWidth,
           categoryMap: widget.categoryMap,
           statsAvailableWidth: statsAvailableWidth,
           child: DesktopRefreshIndicator(
@@ -3156,6 +3100,7 @@ class _TopicListState extends ConsumerState<_TopicList>
                                       highlightColor: color,
                                       categoryMap: widget.categoryMap,
                                       statsAvailableWidth: statsAvailableWidth,
+                                      layoutWidth: widget.cardWidth,
                                     );
                                   },
                                 ),
@@ -3168,6 +3113,7 @@ class _TopicListState extends ConsumerState<_TopicList>
                               enableLongPress: enableLongPress,
                               category: _categorySignatureFor(topic),
                               statsWidthTier: statsWidthTier,
+                              layoutWidth: widget.cardWidth,
                               cardStyle: topicCardStyle,
                               // 主题恒等进签名:自绘卡的文字颜色在排版期
                               // 烤死,obtain 发生在缓存短路点之外 —— 不换
@@ -3199,6 +3145,7 @@ class _TopicListState extends ConsumerState<_TopicList>
                               enableLongPress: enableLongPress,
                               categoryMap: widget.categoryMap,
                               statsAvailableWidth: statsAvailableWidth,
+                              layoutWidth: widget.cardWidth,
                             );
                             _topicItemCache[topic.id] = (
                               signature: signature,
@@ -3224,8 +3171,9 @@ class _TopicListState extends ConsumerState<_TopicList>
                 ),
                 // 顶部消隐纱：钉在头部下缘，内容被裁切时 bg→透明
                 // 消散（在 ClipRRect 内 = 随本 tab 横滑一起走）
-                _TopEdgeFade(
-                  headerController: widget.headerController,
+                TopicListEdgeFade(
+                  header: widget.headerController,
+                  seamFor: widget.headerController.visibleExtentFor,
                   scrollController: _scrollController,
                   topInset: widget.topInset,
                 ),

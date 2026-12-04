@@ -36,17 +36,19 @@ TopicCardLayout obtainTopicItemLayout({
   Map<int, Category>? categoryMap,
   double? statsAvailableWidth,
   bool messageStyle = false,
+  double? layoutWidth,
 }) {
-  final cardWidth = topicCardWidthFor(context);
+  // 统计项仍使用原来的响应式断点；段落预排使用所在面板的真实宽度。
+  final estimatedWidth = topicCardWidthFor(context);
   final categoryId = int.tryParse(topic.categoryId);
   return TopicCardLayout.obtain(
     identity: 'topic:${topic.id}',
     topic: topic,
-    width: cardWidth,
+    width: layoutWidth ?? estimatedWidth,
     theme: Theme.of(context),
     category: categoryMap?[categoryId],
     emojiUrlOf: topicCardEmojiUrlResolver,
-    statsAvailableWidth: statsAvailableWidth ?? (cardWidth - 64),
+    statsAvailableWidth: statsAvailableWidth ?? (estimatedWidth - 64),
     messageStyle: messageStyle,
   );
 }
@@ -70,6 +72,7 @@ Widget buildTopicItem({
   bool messageStyle = false,
   Map<int, Category>? categoryMap,
   double? statsAvailableWidth,
+  double? layoutWidth,
   List<PreviewAction>? previewActions,
   WidgetBuilder? previewCustomActionPanelBuilder,
 }) {
@@ -126,6 +129,7 @@ Widget buildTopicItem({
           categoryMap: categoryMap,
           statsAvailableWidth: statsAvailableWidth,
           messageStyle: messageStyle,
+          layoutWidth: layoutWidth,
         )
       : null;
 

@@ -184,6 +184,7 @@ class TopicCardPrewarmScope extends StatelessWidget {
     required this.topics,
     this.categoryMap,
     this.statsAvailableWidth,
+    this.layoutWidth,
     this.messageStyle = false,
     required this.child,
   });
@@ -191,6 +192,7 @@ class TopicCardPrewarmScope extends StatelessWidget {
   final List<Topic> topics;
   final Map<int, Category>? categoryMap;
   final double? statsAvailableWidth;
+  final double? layoutWidth;
   final bool messageStyle;
   final Widget child;
 
@@ -202,6 +204,7 @@ class TopicCardPrewarmScope extends StatelessWidget {
         identityHashCode(topics),
         identityHashCode(Theme.of(context)),
         topicCardWidthFor(context),
+        layoutWidth,
         statsAvailableWidth,
         messageStyle,
         identityHashCode(categoryMap),
@@ -216,6 +219,7 @@ class TopicCardPrewarmScope extends StatelessWidget {
           categoryMap: categoryMap,
           statsAvailableWidth: statsAvailableWidth,
           messageStyle: messageStyle,
+          layoutWidth: layoutWidth,
         );
       },
       child: child,

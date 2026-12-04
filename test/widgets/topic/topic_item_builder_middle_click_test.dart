@@ -55,7 +55,7 @@ void main() {
       ),
     );
 
-    final topicCard = find.byType(TopicCard);
+    final topicCard = find.byType(TopicCardInteractiveSurface);
     final center = tester.getCenter(topicCard);
     final gesture = await tester.startGesture(
       center,

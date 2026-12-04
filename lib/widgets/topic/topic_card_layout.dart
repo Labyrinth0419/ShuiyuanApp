@@ -9,7 +9,6 @@ import '../../models/topic.dart';
 import '../../models/topic_card_style.dart';
 import '../../utils/color_utils.dart';
 import '../../utils/number_utils.dart';
-import '../../utils/relative_time_clock.dart';
 import '../../utils/time_utils.dart';
 
 /// 话题自绘卡的排版产物:一张卡全部文本的 [ui.Paragraph] 成品 + 几何。
@@ -36,11 +35,14 @@ import '../../utils/time_utils.dart';
 /// ## 缓存与失效
 ///
 /// 全局 LRU(上限 [cacheCap]):键 = 调用方身份串;版本戳含数据实例
-/// 恒等/宽度/主题/统计可用宽等 —— 任一变化即重排。已知行为差异:
-/// 相对时间是排版期快照,不随分钟自刷(widget 版每卡挂 Timer 自刷,
-/// 正是要消灭的常驻成本;列表刷新/数据换代即更新)。
+/// 恒等/宽度/主题/统计可用宽等；在这些输入变更时重新排版。
+/// 在屏卡片共用分钟心跳；离屏缓存再次挂载时校准时间。
 class TopicCardLayout {
-  TopicCardLayout._(this.key);
+  TopicCardLayout._(this.key, this._timeSource)
+    : _timeLabel = TimeUtils.formatRelativeTime(_timeSource);
+
+  final DateTime? _timeSource;
+  String _timeLabel;
 
   final String key;
 
@@ -96,10 +98,7 @@ class TopicCardLayout {
 
   Object? _stamp;
 
-  /// 当前排版宽;-1 = 未排。宽度不进 stamp:调用方 build 期只能拿到
-  /// 视口估算宽(桌面双栏/分屏下与列表格子的真实宽不同,估错 = 右对
-  /// 齐元素画出卡外、标题错误折行),真实宽由渲染对象在布局期经
-  /// [ensureWidth] 提供,排版自我纠正并按宽缓存,后续帧零成本。
+  /// 最后一次排版使用的宽度；未提供面板实宽的调用方在布局期纠偏。
   double layoutWidth = -1;
   void Function(double width)? _doLayout;
 
@@ -116,12 +115,13 @@ class TopicCardLayout {
     relayout(width);
   }
 
-  /// 分钟心跳的在屏原地刷新:重跑排版闭包(闭包体内重新求值
-  /// formatRelativeTime,时间串随之更新)。仅由在屏卡的心跳订阅调用
-  /// —— 离屏缓存不动,靠 stamp 里的分钟代在下次 obtain 时惰性换新。
+  /// 共用排版的多个卡片只在时间文案真正改变时重排一次。
   void refreshTime() {
     final relayout = _doLayout;
     if (relayout == null || layoutWidth <= 0) return;
+    final label = TimeUtils.formatRelativeTime(_timeSource);
+    if (label == _timeLabel) return;
+    _timeLabel = label;
     relayout(layoutWidth);
     revision++;
   }
@@ -133,21 +133,6 @@ class TopicCardLayout {
   /// 命中(O(1) 免费)与 miss(真付了排版成本),按 miss 计预算;
   /// 也可作性能诊断口径(挂载帧该值增长 = 预热漏了)。
   static int layoutBuildCount = 0;
-
-  /// 相对时间的分钟代:全局心跳每跳一次 +1,进 stamp —— 含时间的
-  /// 排版跨分钟自动失效,下次 build 惰性重排(消灭"自绘卡时间是
-  /// 排版快照不自刷"与 widget 路径的行为差异)。渲染对象侧由
-  /// PaintedTopicCard 订阅心跳触发 rebuild,失效与重建同源同帧。
-  static int _minuteEpoch = 0;
-  static bool _clockHooked = false;
-
-  static int _currentMinuteEpoch() {
-    if (!_clockHooked) {
-      _clockHooked = true;
-      RelativeTimeClock.instance.addListener(() => _minuteEpoch++);
-    }
-    return _minuteEpoch;
-  }
 
   /// 存入缓存(替换旧实例)并按需 LRU。**内容变化必产出新实例**:
   /// PaintedTopicCard 的渲染对象用 identical 判断是否重绘,若复用同一
@@ -193,16 +178,17 @@ class TopicCardLayout {
     final stamp = (
       identityHashCode(topic),
       identityHashCode(theme),
+      width,
       statsAvailableWidth,
       messageStyle,
       bandExpired,
       identityHashCode(category),
-      _currentMinuteEpoch(),
       effStyle, // 值语义 ==:改样式设置即重排
     );
     final cached = _cache[identity];
     if (cached != null && cached._stamp == stamp) return cached;
-    final layout = TopicCardLayout._(identity).._stamp = stamp;
+    final layout = TopicCardLayout._(identity, topic.lastPostedAt)
+      .._stamp = stamp;
     _put(identity, layout);
 
     final scheme = theme.colorScheme;
@@ -245,7 +231,7 @@ class TopicCardLayout {
       unseen: topic.unseen,
       authorName: authorName,
       authorBold: !isFullyRead,
-      timeStr: TimeUtils.formatRelativeTime(topic.lastPostedAt),
+      timeStr: layout._timeLabel,
       timeHighlight: isUnread,
       excerptText: excerptText,
       category: category,
@@ -289,11 +275,11 @@ class TopicCardLayout {
       identityHashCode(theme),
       statsAvailableWidth,
       identityHashCode(category),
-      _currentMinuteEpoch(),
+      width,
     );
     final cached = _cache[identity];
     if (cached != null && cached._stamp == stamp) return cached;
-    final layout = TopicCardLayout._(identity).._stamp = stamp;
+    final layout = TopicCardLayout._(identity, post.createdAt).._stamp = stamp;
     _put(identity, layout);
 
     final scheme = theme.colorScheme;
@@ -326,7 +312,7 @@ class TopicCardLayout {
       unseen: false,
       authorName: post.username,
       authorBold: true,
-      timeStr: TimeUtils.formatRelativeTime(post.createdAt),
+      timeStr: layout._timeLabel,
       timeHighlight: false,
       excerptText: null,
       excerptSegments:

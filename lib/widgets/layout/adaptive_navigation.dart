@@ -518,16 +518,18 @@ class _ActiveDestinationIcon extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final progress = ref.watch(navScrollProgressProvider(dest.id));
+    final pastThreshold = ref.watch(
+      navScrollProgressProvider(dest.id).select(
+        (pixels) => pixels >= navScrollIconThreshold,
+      ),
+    );
     final action = ref.watch(
       preferencesProvider.select((p) => p.bottomSingleTapAction),
     );
 
     final actionIcon = action.icon;
     final showActionIcon =
-        progress >= navScrollIconThreshold &&
-        action != NavTapAction.none &&
-        actionIcon != null;
+        pastThreshold && action != NavTapAction.none && actionIcon != null;
 
     final child = showActionIcon
         ? Icon(actionIcon, key: ValueKey('nav-action-${action.name}'))
