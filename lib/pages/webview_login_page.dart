@@ -175,8 +175,7 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
                         await controller.loadUrl(
                           urlRequest: URLRequest(
                             url: WebUri(
-                              widget.initialUrl ??
-                                  '${AppConstants.baseUrl}/login',
+                              widget.initialUrl ?? SiteConfig.loginUrl,
                             ),
                           ),
                         );

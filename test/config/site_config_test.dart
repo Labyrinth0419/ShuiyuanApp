@@ -5,6 +5,7 @@ import 'package:shuiyuanapp/config/sites/shuiyuan.dart';
 void main() {
   test('水源身份与空的默认插件列表', () {
     expect(SiteConfig.baseUrl, 'https://shuiyuan.sjtu.edu.cn');
+    expect(SiteConfig.loginUrl, 'https://shuiyuan.sjtu.edu.cn/auth/jaccount');
     expect(SiteConfig.appName, '水源社区');
     expect(SiteConfig.appScheme, 'shuiyuanapp');
     expect(shuiyuanCustomization.plugins, isEmpty);

@@ -4,7 +4,7 @@ abstract final class SiteConfig {
   static const String host = 'shuiyuan.sjtu.edu.cn';
   static const String appName = '水源社区';
   static const String appScheme = 'shuiyuanapp';
-  static const String loginUrl = '$baseUrl/login';
+  static const String loginUrl = '$baseUrl/auth/jaccount';
   static const String mediaHost = 'shuiyuan.s3.jcloud.sjtu.edu.cn';
   static const int defaultMaxImageBytes = 20 * 1024 * 1024;
   static const int defaultMaxAttachmentBytes = 200 * 1024 * 1024;

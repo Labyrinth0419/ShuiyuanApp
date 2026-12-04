@@ -24,7 +24,7 @@
 
 水源启用了 `login_required`，关闭了本地用户名密码登录，认证提供者为 `jaccount`。
 
-客户端加载水源的 `/login`，由站点自身完成交我办 / jAccount 跳转。不会抓取、保存或自动填充统一认证密码。只在回到水源 HTTPS 页面并识别到当前用户后同步 Discourse 的 `_t` / `_forum_session`；统一认证服务的 Cookie 不应写入论坛 CookieJar。
+客户端从水源的 `/auth/jaccount` 发起登录，由水源跳转到 jAccount 官方认证页；移动端的交我办快速登录按钮和本次唤起链接由认证页提供。不会抓取、保存或自动填充统一认证密码。只在回到水源 HTTPS 页面并识别到当前用户后同步 Discourse 的 `_t` / `_forum_session`；统一认证服务的 Cookie 不应写入论坛 CookieJar。
 
 水源不依赖 Linux.do 的 `_rt` 指纹 Cookie，因此移除了相关指纹脚本发现、执行和等待。CSRF、会话代际校验和登出处理仍由原有通用网络链维护。
 
