@@ -30,6 +30,7 @@ import '../../models/chat/chat_message.dart';
 import '../../constants.dart';
 import '../../providers/message_bus_providers.dart';
 import '../auth_session.dart';
+import '../forum_activity.dart';
 import '../auth_issue_notice_service.dart';
 import '../network/cookie/csrf_token_service.dart';
 import '../network/cookie/app_cookie_manager.dart';

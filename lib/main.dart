@@ -53,6 +53,7 @@ import 'services/windows_protocol_registrar_stub.dart'
 import 'services/background/background_notification_service.dart';
 import 'services/message_bus_service.dart';
 import 'services/connectivity_service.dart';
+import 'services/forum_activity.dart';
 import 'services/log/log_writer.dart';
 import 'services/download_service.dart';
 import 'services/migration_service.dart';
@@ -259,6 +260,7 @@ Future<void> main() async {
   }
   final results = await Future.wait(futures);
   final prefs = results[0] as SharedPreferences;
+  ForumActivity.initialize(prefs);
   await AuthIssueNoticeService.instance.initialize(prefs);
 
   // release 下按设置开关启用性能监控(debug/profile 已在上方无条件启用)
@@ -735,7 +737,9 @@ class MainApp extends ConsumerWidget {
 
                 result = Listener(
                   behavior: HitTestBehavior.translucent,
+                  onPointerSignal: (_) => ForumPresence.touch(),
                   onPointerDown: (event) {
+                    ForumPresence.touch();
                     // 鼠标侧键返回（第 4 按钮，bit flag 0x08）
                     if (PlatformUtils.isDesktop && event.buttons & 0x08 != 0) {
                       navigatorKey.currentState?.maybePop();
@@ -852,6 +856,8 @@ class _MainPageState extends ConsumerState<MainPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ForumPresence.touch();
+    HardwareKeyboard.instance.addHandler(_noteKeyActivity);
     if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
       WindowStateService.instance.startListening();
     }
@@ -1071,6 +1077,7 @@ class _MainPageState extends ConsumerState<MainPage>
     if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
       WindowStateService.instance.stopListening();
     }
+    HardwareKeyboard.instance.removeHandler(_noteKeyActivity);
     WidgetsBinding.instance.removeObserver(this);
     _resumeDebounceTimer?.cancel();
     _pendingSingleTap?.cancel();
@@ -1085,8 +1092,14 @@ class _MainPageState extends ConsumerState<MainPage>
     super.dispose();
   }
 
+  bool _noteKeyActivity(KeyEvent event) {
+    if (event is KeyDownEvent || event is KeyRepeatEvent) ForumPresence.touch();
+    return false;
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) ForumPresence.touch();
     super.didChangeAppLifecycleState(state);
 
     if (state == AppLifecycleState.hidden) {

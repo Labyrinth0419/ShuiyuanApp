@@ -12,6 +12,7 @@ import '../../providers/preferences_provider.dart';
 import '../../providers/secret_store_provider.dart';
 import '../../services/crypto/crypto_key_store.dart';
 import '../../services/toast_service.dart';
+import '../../services/forum_activity.dart';
 import '../../utils/dialog_utils.dart';
 import '../../utils/blocked_user_filter.dart';
 import '../../widgets/ai/ai_model_select_sheet.dart';
@@ -47,6 +48,25 @@ List<SettingsGroup> buildPreferencesGroups(BuildContext context) {
               .read(preferencesProvider.notifier)
               .setClipboardTopicLinkDetection(v),
         ),
+      ],
+    ),
+    SettingsGroup(
+      title: l10n.preferences_forumPrivacy,
+      icon: Symbols.visibility_rounded,
+      items: [
+        for (final (option, title, subtitle, icon) in [
+          (ForumActivity.clicks, l10n.preferences_forumClicks, l10n.preferences_forumClicksDesc, Symbols.link_rounded),
+          (ForumActivity.online, l10n.preferences_forumOnline, l10n.preferences_forumOnlineDesc, Symbols.visibility_rounded),
+          (ForumActivity.typing, l10n.preferences_forumTyping, l10n.preferences_forumTypingDesc, Symbols.edit_note_rounded),
+        ])
+          SwitchModel(
+            id: option.key,
+            title: title,
+            subtitle: subtitle,
+            icon: icon,
+            getValue: (ref) => ref.watch(preferencesProvider).forumActivity.contains(option),
+            onChanged: (ref, value) => ref.read(preferencesProvider.notifier).setForumActivity(option, value),
+          ),
       ],
     ),
     SettingsGroup(

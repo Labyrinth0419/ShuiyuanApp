@@ -56,6 +56,7 @@ const double _mobileInlineAvatarSize = _avatarSize;
 /// ```
 class NestedPostCard extends ConsumerStatefulWidget {
   final NestedNode node;
+  final Widget Function(int number, Widget child)? observeFloor;
   final int topicId;
   final TopicDetail detail;
   final NestedTopicParams params;
@@ -88,6 +89,7 @@ class NestedPostCard extends ConsumerStatefulWidget {
   const NestedPostCard({
     super.key,
     required this.node,
+    this.observeFloor,
     required this.topicId,
     required this.detail,
     required this.params,
@@ -283,7 +285,7 @@ class _NestedPostCardState extends ConsumerState<NestedPostCard> {
             (post.actionCode?.isNotEmpty ?? false));
 
     // 帖子内容列
-    final Widget contentColumn = isDeletedPlaceholder
+    Widget contentColumn = isDeletedPlaceholder
         ? _buildDeletedLabel(theme)
         : _collapsed
         ? NestedCollapsedBar(
@@ -300,6 +302,10 @@ class _NestedPostCardState extends ConsumerState<NestedPostCard> {
                 : null,
           )
         : _buildArticle(theme, post, isMobile: isMobile);
+
+    if (!isDeletedPlaceholder && !_collapsed && widget.observeFloor != null) {
+      contentColumn = widget.observeFloor!(post.postNumber, contentColumn);
+    }
 
     // 主体行
     Widget mainRow;
@@ -890,6 +896,7 @@ class _NestedPostCardState extends ConsumerState<NestedPostCard> {
         for (int i = 0; i < children.length; i++)
           NestedPostCard(
             node: children[i],
+            observeFloor: widget.observeFloor,
             topicId: widget.topicId,
             detail: widget.detail,
             params: widget.params,

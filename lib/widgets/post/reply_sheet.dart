@@ -20,6 +20,7 @@ import '../../pages/pending_posts_page.dart';
 import '../../services/local_notification_service.dart' show navigatorKey;
 import '../../services/discourse/discourse_service.dart';
 import '../../services/ai_post_review_service.dart';
+import '../../services/forum_activity.dart';
 import '../../services/emoji_handler.dart';
 import '../../services/draft_controller.dart';
 import '../../services/dynamic_content_suspension_service.dart';
@@ -219,7 +220,8 @@ class _ReplySheetState extends ConsumerState<ReplySheet> {
   // 草稿控制器（仅在回复话题或创建私信时使用，编辑模式不使用）
   DraftController? _draftController;
 
-  // Presence 服务（正在输入状态）
+  TypingReporter? _typing;
+  String _previousText = '';
 
   // 私信收件人（初始为目标用户，从草稿恢复时还原草稿中的完整收件人列表）
   late List<String> _recipients = [
@@ -285,6 +287,10 @@ class _ReplySheetState extends ConsumerState<ReplySheet> {
     _titleController.addListener(_onContentChanged);
     // 字数计数器单独监听：编辑模式下 _onContentChanged 会直接 return，
     // 但计数器在编辑帖子时同样需要实时更新
+    if (!_isInPrivateMessageContext && !_isEditMode && widget.topicId != null) {
+      _typing = DiscourseService().typingReporter('/discourse-presence/reply/${widget.topicId}', topicReply: true);
+      _previousText = _contentController.text;
+    }
     _contentController.addListener(_onContentLengthChanged);
     _loadMinPostLength();
 
@@ -400,7 +406,12 @@ class _ReplySheetState extends ConsumerState<ReplySheet> {
   /// 内容变化时触发草稿保存
   /// 同步正文长度到计数器
   void _onContentLengthChanged() {
-    final length = _contentController.text.length;
+    final text = _contentController.text;
+    if (text != _previousText) {
+      _previousText = text;
+      if (!_isLoadingDraft && _contentFocusNode.hasFocus) _typing?.changed(text);
+    }
+    final length = text.length;
     if (length == _contentLength) return;
     setState(() => _contentLength = length);
   }
@@ -500,7 +511,7 @@ class _ReplySheetState extends ConsumerState<ReplySheet> {
     }
     _draftController?.dispose();
 
-    // 释放 Presence 服务（会自动离开频道）
+    _typing?.stop();
 
     _titleController.dispose();
     _contentController.dispose();

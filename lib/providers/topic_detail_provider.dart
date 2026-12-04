@@ -28,7 +28,9 @@ class TopicDetailParams {
   /// 默认为空字符串，用于 MessageBus 等不需要精确匹配的场景
   final String instanceId;
 
-  const TopicDetailParams(this.topicId, {this.postNumber, this.instanceId = ''});
+  final int? visitUserId;
+
+  const TopicDetailParams(this.topicId, {this.postNumber, this.instanceId = '', this.visitUserId});
 
   @override
   bool operator ==(Object other) =>
@@ -58,6 +60,20 @@ class TopicDetailNotifier extends AsyncNotifier<TopicDetail> {
   /// 实例(如个人页等无话题上下文)返回 null,调用方自行跳过同步。
   static TopicDetailParams? activeParamsFor(int topicId) =>
       _activeParams[topicId]?.lastOrNull;
+
+  int? _visitedBy;
+
+  /// 后台预载的面板第一次真正展示时才补记访问。
+  Future<void> ensureVisit(int userId) async {
+    final service = ref.read(discourseServiceProvider);
+    if (_visitedBy == userId || !service.isAuthenticated) return;
+    _visitedBy = userId;
+    try {
+      await service.getTopicDetail(arg.topicId, trackVisit: true, postNumber: arg.postNumber);
+    } catch (_) {
+      if (_visitedBy == userId) _visitedBy = null;
+    }
+  }
 
   bool _hasMoreAfter = true;
   bool _hasMoreBefore = true;
@@ -374,7 +390,16 @@ class TopicDetailNotifier extends AsyncNotifier<TopicDetail> {
     _isLoadMoreFailed = false;
     _isLoadPreviousFailed = false;
     final service = ref.read(discourseServiceProvider);
-    final detail = await service.getTopicDetail(arg.topicId, postNumber: arg.postNumber);
+    final userId = service.currentUserNotifier.value?.id;
+    final visit = service.isAuthenticated && userId != null && userId == arg.visitUserId && _visitedBy != userId;
+    if (visit) _visitedBy = userId;
+    final TopicDetail detail;
+    try {
+      detail = await service.getTopicDetail(arg.topicId, postNumber: arg.postNumber, trackVisit: visit);
+    } catch (_) {
+      if (visit && _visitedBy == userId) _visitedBy = null;
+      rethrow;
+    }
 
     _updateBoundaryState(detail.postStream.posts, detail.postStream.stream);
 

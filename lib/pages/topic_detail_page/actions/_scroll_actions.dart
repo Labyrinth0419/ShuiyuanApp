@@ -9,6 +9,7 @@ extension _ScrollActions on _TopicDetailPageState {
 
     _scheduleCheckTitleVisibility();
     _controller.handleScroll();
+    _reading.scrolled();
     // TOC scroll-spy(内部节流;无目录时零开销)
     _tocController.scheduleSpyUpdate();
 

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 import 'package:app_icons/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_ui/m3e_ui.dart';
 import '../../../l10n/s.dart';
-import '../../../models/nested_topic.dart';
 import '../../../models/topic.dart';
 import '../../../providers/nested_topic_provider.dart';
 import '../../../utils/blocked_user_filter.dart';
@@ -93,8 +93,7 @@ class NestedPostList extends ConsumerStatefulWidget {
 class _NestedPostListState extends ConsumerState<NestedPostList> {
   final Map<int, bool> _expansionState = {};
 
-  /// 当前正在渲染的根帖子号集合（SliverList.builder 渲染时收集）
-  final Set<int> _builtPostNumbers = {};
+  final Set<int> _visiblePosts = {};
 
   /// context 定位:目标帖子的 key(挂在命中节点上,供 ensureVisible)。
   /// 同目标重跳时换新:KeyedSubtree 随 key 变更整棵重建,高亮渐隐动画重播。
@@ -108,7 +107,7 @@ class _NestedPostListState extends ConsumerState<NestedPostList> {
   @override
   void initState() {
     super.initState();
-    widget.scrollController.addListener(_onScroll);
+    widget.onVisiblePostsChanged?.call({});
     _scheduleScrollToTarget();
   }
 
@@ -159,30 +158,16 @@ class _NestedPostListState extends ConsumerState<NestedPostList> {
     }
   }
 
-  @override
-  void dispose() {
-    widget.scrollController.removeListener(_onScroll);
-    super.dispose();
-  }
-
-  void _onScroll() {
-    // 上报当前可见帖子
-    if (_builtPostNumbers.isNotEmpty) {
-      widget.onVisiblePostsChanged?.call(Set.from(_builtPostNumbers));
-    }
-  }
-
-  /// 递归收集节点及其展开子节点中的所有 postNumber
-  void _collectVisiblePostNumbers(NestedNode node) {
-    _builtPostNumbers.add(node.post.postNumber);
-    final expanded =
-        _expansionState[node.post.postNumber] ?? node.children.isNotEmpty;
-    if (expanded) {
-      for (final child in node.children) {
-        _collectVisiblePostNumbers(child);
-      }
-    }
-  }
+  Widget _observeFloor(int number, Widget child) => VisibilityDetector(
+    key: ValueKey((this, number)),
+    onVisibilityChanged: (info) {
+      if (!mounted) return;
+      final changed = info.visibleFraction > 0
+          ? _visiblePosts.add(number) : _visiblePosts.remove(number);
+      if (changed) widget.onVisiblePostsChanged?.call(_visiblePosts);
+    },
+    child: child,
+  );
 
   /// 根据设备类型计算最大嵌套深度
   int _getMaxDepth(BuildContext context) {
@@ -209,7 +194,6 @@ class _NestedPostListState extends ConsumerState<NestedPostList> {
 
   @override
   Widget build(BuildContext context) {
-    _builtPostNumbers.clear();
     final maxDepth = _getMaxDepth(context);
 
     // OP 也算可见
@@ -227,9 +211,7 @@ class _NestedPostListState extends ConsumerState<NestedPostList> {
       ns.roots,
       widget.blockedUsernames,
     );
-    if (opPost != null) _builtPostNumbers.add(opPost.postNumber);
     final contextChain = contextMode ? ns.contextChain : null;
-    if (contextChain != null) _collectVisiblePostNumbers(contextChain);
     final p = widget.params;
 
     return NotificationListener<ScrollNotification>(
@@ -250,7 +232,7 @@ class _NestedPostListState extends ConsumerState<NestedPostList> {
 
           if (opPost != null)
             SliverToBoxAdapter(
-              child: PostItem(
+              child: _observeFloor(opPost.postNumber, PostItem(
                 post: opPost,
                 topicId: widget.topicId,
                 categoryId: widget.detail.categoryId,
@@ -281,7 +263,7 @@ class _NestedPostListState extends ConsumerState<NestedPostList> {
                         onChanged: widget.onSharedIssueChanged,
                       )
                     : null,
-              ),
+              )),
             ),
 
           if (opPost != null &&
@@ -351,6 +333,7 @@ class _NestedPostListState extends ConsumerState<NestedPostList> {
           if (contextMode && contextChain != null)
             SliverToBoxAdapter(
               child: NestedPostCard(
+                observeFloor: _observeFloor,
                 node: contextChain,
                 topicId: widget.topicId,
                 detail: widget.detail,
@@ -379,9 +362,8 @@ class _NestedPostListState extends ConsumerState<NestedPostList> {
                 if (index >= roots.length) {
                   return _buildLoadMore(context);
                 }
-                // 收集可见帖子号（含子节点）
-                _collectVisiblePostNumbers(roots[index]);
                 return NestedPostCard(
+                  observeFloor: _observeFloor,
                   node: roots[index],
                   topicId: widget.topicId,
                   detail: widget.detail,

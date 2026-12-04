@@ -172,9 +172,10 @@ mixin _TopicsMixin on _DiscourseServiceBase {
   }
 
   /// 获取话题详情
-  Future<TopicDetail> getTopicDetail(int id, {int? postNumber, String? filter, String? usernameFilters, bool filterTopLevelReplies = false}) async {
+  Future<TopicDetail> getTopicDetail(int id, {int? postNumber, bool trackVisit = false, String? filter, String? usernameFilters, bool filterTopLevelReplies = false}) async {
     final path = postNumber != null ? '/t/$id/$postNumber.json' : '/t/$id.json';
-    final queryParams = <String, dynamic>{};
+    final visit = trackVisit && isAuthenticated;
+    final queryParams = <String, dynamic>{if (visit) 'track_visit': true};
     if (filter != null) {
       queryParams['filter'] = filter;
     }
@@ -187,7 +188,11 @@ mixin _TopicsMixin on _DiscourseServiceBase {
     final response = await _dio.get<String>(
       path,
       queryParameters: queryParams.isNotEmpty ? queryParams : null,
-      options: Options(responseType: ResponseType.plain),
+      options: Options(
+        responseType: ResponseType.plain,
+        headers: visit ? {'Discourse-Track-View': '1', 'Discourse-Track-View-Topic-Id': '$id'} : null,
+        extra: visit ? {FluxRequestKeys.skipRedirect: true} : null,
+      ),
     );
     // isolate 内 jsonDecode + fromJson:大话题响应几百 KB~几 MB,主线程
     // 解析实测把 DartIsolate::HandleMessage 顶到 46~56ms(滚动/进话题时

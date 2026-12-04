@@ -31,6 +31,7 @@ class _ChatComposer extends ConsumerStatefulWidget {
   final ChatComposerController controller;
   final FocusNode focusNode;
   final bool canSend;
+  final ValueChanged<String> onInput;
   final ChatMessage? editing;
   final ChatMessage? replyingTo;
 
@@ -50,6 +51,7 @@ class _ChatComposer extends ConsumerStatefulWidget {
     required this.controller,
     required this.focusNode,
     required this.canSend,
+    required this.onInput,
     required this.editing,
     required this.replyingTo,
     required this.onSend,
@@ -903,6 +905,7 @@ class _ChatComposerState extends ConsumerState<_ChatComposer> {
 
   Widget _buildField(BuildContext context, ThemeData theme) {
     final field = TextField(
+      onChanged: widget.onInput,
       controller: widget.controller,
       focusNode: widget.focusNode,
       // 全端自动聚焦:桌面正常输入;移动端初始 readOnly,聚焦只点亮光标

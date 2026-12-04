@@ -601,14 +601,18 @@ extension _UserActions on _TopicDetailPageState {
 
   /// 用户主动标记未读后同步列表游标并退出。
   Future<void> _handleMarkUnread(TopicDetail detail, {bool all = false}) async {
+    await _reading.abandon();
+    if (!mounted) return;
     try {
       await ref
           .read(discourseServiceProvider)
           .markTopicUnread(widget.topicId, all: all);
     } on DioException catch (e) {
       debugPrint('[TopicDetail] 标记未读失败: ${e.response?.statusCode}');
+      if (mounted) setState(_reading.enable);
       return;
     } catch (e, s) {
+      if (mounted) setState(_reading.enable);
       AppErrorHandler.handleUnexpected(e, s);
       return;
     }
@@ -1243,6 +1247,9 @@ extension _UserActions on _TopicDetailPageState {
     if (detail == null || detail.postsCount <= 0) return;
 
     var maxReadPostNumber = detail.lastReadPostNumber ?? 0;
+    for (final n in ref.read(topicSessionProvider(detail.id)).readPostNumbers) {
+      if (n > maxReadPostNumber) maxReadPostNumber = n;
+    }
     for (final post in detail.postStream.posts) {
       if (post.read && post.postNumber > maxReadPostNumber) {
         maxReadPostNumber = post.postNumber;

@@ -39,6 +39,8 @@ import '../../providers/message_bus_providers.dart';
 import '../../providers/pinned_categories_provider.dart';
 import '../../services/discourse/discourse_service.dart';
 import '../../services/preloaded_data_service.dart';
+import '../../services/topic_reading_session.dart';
+import 'widgets/reading_viewport.dart';
 import '../../services/toast_service.dart';
 import '../../services/log/bookmark_edit_trace.dart';
 import '../../services/navigation/app_route_observer.dart';
@@ -189,11 +191,41 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
     widget.topicId,
     postNumber: _providerPostNumber,
     instanceId: _instanceId,
+    visitUserId: widget.parentActive && !widget.truncateOnPush && _route?.isCurrent == true &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed
+        ? DiscourseService().currentUserNotifier.value?.id : null,
   );
 
   // Controller
   late final TopicDetailController _controller;
   late final TopicTocController _tocController;
+  late final _readingTopicId = widget.topicId;
+  late final _reading = TopicReadingSession(
+    account: () => DiscourseService().isAuthenticated ? DiscourseService().currentUserNotifier.value?.id : null,
+    visible: () => _controller.isPositioned || _isNestedView ? _controller.visiblePostNumbers : const {},
+    send: (ms, floors) async {
+      final status = await DiscourseService().topicsTimings(topicId: _readingTopicId, topicTime: ms, timings: floors);
+      return status != null && status >= 200 && status < 300;
+    },
+    onRead: _applyReadFloors,
+  );
+
+  void _applyReadFloors(Set<int> floors) {
+    if (!mounted) return;
+    final id = widget.topicId;
+    ref.read(topicSessionProvider(id).notifier).markAsRead(floors);
+    final highest = floors.reduce((a, b) => a > b ? a : b);
+    final tracked = ref.read(topicTrackingStateProvider)[id];
+    if (tracked != null && highest > (tracked.lastReadPostNumber ?? 0)) {
+      ref.read(topicTrackingStateProvider.notifier).updateTopicRead(id, highest, tracked.highestPostNumber);
+    }
+    for (final category in [null, ...ref.read(pinnedCategoriesProvider)]) {
+      final provider = topicListProvider(category);
+      if (_providerContainer.exists(provider)) {
+        ref.read(provider.notifier).updateSeen(id, highest, updateTracking: false);
+      }
+    }
+  }
 
   // UI State
   final GlobalKey _headerKey = GlobalKey();
@@ -2613,7 +2645,19 @@ class _TopicDetailPageState extends ConsumerState<TopicDetailPage>
       );
     } else if (detail != null) {
       // 正常内容构建 (保持原有逻辑，但简化提取)
-      content = _buildPostListContent(context, detail, notifier, isLoggedIn);
+      content = ValueListenableBuilder<int>(
+        valueListenable: _currentPageNotifier,
+        child: _buildPostListContent(context, detail, notifier, isLoggedIn),
+        builder: (_, page, child) => ReadingViewport(
+          session: _reading,
+          active: isLoggedIn && widget.parentActive && !widget.truncateOnPush && !isSearchMode && page == 0,
+          onActive: () {
+            final id = DiscourseService().currentUserNotifier.value?.id;
+            if (id != null) unawaited(notifier.ensureVisit(id));
+          },
+          child: child!,
+        ),
+      );
     }
 
     // Stack 组装

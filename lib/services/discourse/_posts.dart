@@ -448,6 +448,19 @@ mixin _PostsMixin on _DiscourseServiceBase {
     return (response.data as Map<String, dynamic>)['cooked'] as String;
   }
 
+  Future<void> trackClick(String url, int postId, int topicId) async {
+    if (!isAuthenticated || !ForumActivity.clicks.enabled) return;
+    try {
+      await _dio.post('/clicks/track',
+        data: {'url': url, 'post_id': postId, 'topic_id': topicId},
+        options: Options(contentType: Headers.formUrlEncodedContentType,
+            extra: ForumActivity.clicks.requestOptions),
+      );
+    } on DioException {
+      // 统计失败不影响打开链接。
+    }
+  }
+
   // ==================== Boost ====================
 
   /// 创建 Boost

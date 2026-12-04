@@ -23,6 +23,7 @@ import '../../../models/template.dart';
 import '../../../providers/chat/chat_channels_provider.dart';
 import '../../../providers/chat/chat_messages_provider.dart';
 import '../../../providers/chat/chat_typing_provider.dart';
+import '../../../services/forum_activity.dart';
 import '../../../providers/discourse_providers.dart';
 import '../../../providers/message_bus/models.dart' show TypingUser;
 import '../../../services/discourse_cache_manager.dart';
@@ -168,6 +169,8 @@ class _ChatChannelPageState extends ConsumerState<ChatChannelPage>
 
   /// 前台判定(官方 userIsPresent):后台时不上报,回前台补报
   bool _userPresent = true;
+  late final TypingReporter _typing = ref.read(discourseServiceProvider)
+      .typingReporter('/chat-reply/${widget.channelId}');
 
   /// 列表 key:量各消息行相对视口的位置(可见已读口径)
   final GlobalKey _listKey = GlobalKey();
@@ -213,6 +216,7 @@ class _ChatChannelPageState extends ConsumerState<ChatChannelPage>
       _persistDraft(_inputController.text);
     }
     _scrollController.dispose();
+    _typing.stop();
     _inputController.dispose();
     _inputFocus.dispose();
     super.dispose();
@@ -610,6 +614,7 @@ class _ChatChannelPageState extends ConsumerState<ChatChannelPage>
   Future<void> _send({List<int> uploadIds = const []}) async {
     final text = _inputController.text;
     if (text.trim().isEmpty && uploadIds.isEmpty) return;
+    _typing.stop();
     // 发送即清草稿意图:服务端发送成功会自动清 draft 记录,本地只需
     // 取消待发的节流保存并同步基线
     _draftDebounce?.cancel();
@@ -1220,6 +1225,7 @@ class _ChatChannelPageState extends ConsumerState<ChatChannelPage>
                         canSend: _canSend,
                         editing: _editing,
                         replyingTo: _replyingTo,
+                        onInput: _typing.changed,
                         onSend: (uploadIds) => _send(uploadIds: uploadIds),
                         onSendSticker: _sendSticker,
                         onCancelContext: () => setState(() {

@@ -25,6 +25,7 @@ import '../models/topic.dart' show Post, MentionedUser, LinkCount;
 import '../providers/download_provider.dart';
 import '../providers/selected_topic_provider.dart';
 import '../services/discourse_cache_manager.dart';
+import '../services/discourse/discourse_service.dart';
 import '../services/emoji_handler.dart';
 import '../services/highlighter_service.dart';
 import '../services/media_compat_service.dart';
@@ -225,6 +226,16 @@ class FluxdoRenderCallbacks {
     html = _injectMentionStatusEmoji(html, post.mentionedUsers);
     html = _injectClickCounts(html, post.linkCounts);
     return html;
+  }
+
+  static bool shouldTrackClick(String href) {
+    final uri = Uri.tryParse(href);
+    if (uri == null || href.isEmpty || href.startsWith('#') ||
+        (uri.hasScheme && uri.scheme != 'https' && uri.scheme != 'http')) {
+      return false;
+    }
+    return !DiscourseUrlParser.isUserLink(href) &&
+        !RegExp(r'/(?:uploads|secure-uploads|secure-media-uploads)/').hasMatch(uri.path);
   }
 
   /// 默认内部链接点击。
@@ -915,6 +926,9 @@ class FluxdoRenderCallbacks {
 
     return FluxdoRenderCallbacks(
       linkHandler: (ctx, href) {
+        if (topicId != null && shouldTrackClick(href)) {
+          unawaited(DiscourseService().trackClick(href, post.id, topicId));
+        }
         launchContentLink(
           ctx,
           href,

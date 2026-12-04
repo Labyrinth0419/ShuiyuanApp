@@ -3,6 +3,8 @@ import 'package:dio/dio.dart';
 import '../../../constants.dart';
 import '../../../config/site_config.dart';
 import '../../log/log_writer.dart';
+import '../../discourse/discourse_service.dart';
+import '../../forum_activity.dart';
 import '../cookie/csrf_token_service.dart';
 import '../flux_request_spec.dart';
 
@@ -23,6 +25,7 @@ class RequestHeaderInterceptor extends Interceptor {
     options.headers['User-Agent'] = await AppConstants.getUserAgent();
 
     // 认证跳转和附件 CDN 不属于论坛，不能沿用论坛的 CSRF 头。
+    options.headers.remove('Discourse-Present');
     if (!SiteConfig.isLoginReturnUri(options.uri)) {
       options.headers.removeWhere((name, _) => name.toLowerCase() == 'x-csrf-token');
       handler.next(options);
@@ -71,8 +74,20 @@ class RequestHeaderInterceptor extends Interceptor {
       }
     }
 
+    // 排队或等待 CSRF 期间开关可能已关闭；不再发送已排队的可选统计。
+    final activity = options.extra[ForumActivity.requestKey];
+    if (activity is ForumActivity && (!activity.enabled || !DiscourseService().isAuthenticated ||
+        (activity == ForumActivity.typing && !DiscourseService().allowsPresence))) {
+      handler.reject(DioException(requestOptions: options, type: DioExceptionType.cancel), true);
+      return;
+    }
+
     // 4. API 请求（XHR）设置 Origin、Referer 和 Sec-Fetch-* 头
     if (options.headers['X-Requested-With'] == 'XMLHttpRequest') {
+      if (ForumPresence.online && DiscourseService().isAuthenticated &&
+          DiscourseService().allowsPresence) {
+        options.headers['Discourse-Present'] = 'true';
+      }
       options.headers['Origin'] = AppConstants.baseUrl;
       options.headers['Referer'] = '${AppConstants.baseUrl}/';
     }

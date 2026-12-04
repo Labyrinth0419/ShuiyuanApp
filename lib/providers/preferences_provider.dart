@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/topic_card_style.dart';
+import '../services/forum_activity.dart';
 import '../navigation/nav_action_bus.dart';
 import '../services/network/request_scheduler_config.dart';
 import '../utils/blocked_user_filter.dart';
@@ -89,6 +90,7 @@ class AppPreferences {
   /// 阅读时自动优化中英文混排间距
   final bool displayPanguSpacing;
   final bool anonymousShare;
+  final Set<ForumActivity> forumActivity;
   final bool longPressPreview;
   final bool openExternalLinksInAppBrowser;
 
@@ -279,6 +281,7 @@ class AppPreferences {
     required this.autoPanguSpacing,
     required this.displayPanguSpacing,
     required this.anonymousShare,
+    this.forumActivity = const {...ForumActivity.values},
     required this.longPressPreview,
     required this.openExternalLinksInAppBrowser,
     required this.contentFontScale,
@@ -339,6 +342,7 @@ class AppPreferences {
     bool? autoPanguSpacing,
     bool? displayPanguSpacing,
     bool? anonymousShare,
+    Set<ForumActivity>? forumActivity,
     bool? longPressPreview,
     bool? openExternalLinksInAppBrowser,
     double? contentFontScale,
@@ -398,6 +402,7 @@ class AppPreferences {
       autoPanguSpacing: autoPanguSpacing ?? this.autoPanguSpacing,
       displayPanguSpacing: displayPanguSpacing ?? this.displayPanguSpacing,
       anonymousShare: anonymousShare ?? this.anonymousShare,
+      forumActivity: forumActivity ?? this.forumActivity,
       longPressPreview: longPressPreview ?? this.longPressPreview,
       openExternalLinksInAppBrowser:
           openExternalLinksInAppBrowser ?? this.openExternalLinksInAppBrowser,
@@ -563,6 +568,7 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
           autoPanguSpacing: _prefs.getBool(_autoPanguSpacingKey) ?? false,
           displayPanguSpacing: _prefs.getBool(_displayPanguSpacingKey) ?? false,
           anonymousShare: _prefs.getBool(_anonymousShareKey) ?? false,
+          forumActivity: ForumActivity.values.where((v) => v.read(_prefs)).toSet(),
           longPressPreview: _prefs.getBool(_longPressPreviewKey) ?? true,
           openExternalLinksInAppBrowser:
               _prefs.getBool(_openExternalLinksInAppBrowserKey) ?? false,
@@ -677,6 +683,18 @@ class PreferencesNotifier extends StateNotifier<AppPreferences> {
   Future<void> setDisplayPanguSpacing(bool enabled) async {
     state = state.copyWith(displayPanguSpacing: enabled);
     await _prefs.setBool(_displayPanguSpacingKey, enabled);
+  }
+
+  Future<void> setForumActivity(ForumActivity option, bool enabled) async {
+    final next = {...state.forumActivity};
+    if (enabled) {
+      next.add(option);
+    } else {
+      next.remove(option);
+    }
+    final saved = _prefs.setBool(option.key, enabled);
+    state = state.copyWith(forumActivity: next);
+    await saved;
   }
 
   Future<void> setAnonymousShare(bool enabled) async {

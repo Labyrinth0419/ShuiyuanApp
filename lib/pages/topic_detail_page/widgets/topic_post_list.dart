@@ -542,9 +542,7 @@ class _TopicPostListState extends State<TopicPostList> {
     eyelinePostIndex ??= closestPostIndex;
 
     // 通知可见帖子变化，供列表定位使用。
-    if (visiblePostNumbers.isNotEmpty) {
-      onVisiblePostsChanged?.call(visiblePostNumbers);
-    }
+    onVisiblePostsChanged?.call(visiblePostNumbers);
 
     if (eyelinePostIndex != null) {
       final reportPostNumber = posts[eyelinePostIndex].postNumber;
