@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:fluxdo_render/fluxdo_render.dart' show EmojiTypography;
+import '../../../utils/noto_emoji.dart';
 
 import '../../../services/discourse_cache_manager.dart';
 import '../../../services/emoji_handler.dart';
@@ -12,7 +14,7 @@ import '../../../utils/emoji_shortcodes.dart';
 class ChatComposerController extends TextEditingController {
   ChatComposerController({super.text});
 
-  static final RegExp _shortcode = RegExp(r':([a-zA-Z0-9_+\-]+):');
+  static final RegExp _shortcode = emojiShortcodeRegex;
 
   @override
   TextSpan buildTextSpan({
@@ -22,6 +24,9 @@ class ChatComposerController extends TextEditingController {
   }) {
     final text = value.text;
     if (text.isEmpty || !text.contains(':')) {
+      if ((!withComposing || value.composing.isCollapsed) && EmojiTypography.hasPresentation(text)) {
+        return EmojiTypography.span(text, family: notoEmojiFamily, style: style);
+      }
       return super.buildTextSpan(
         context: context,
         style: style,
@@ -50,7 +55,7 @@ class ChatComposerController extends TextEditingController {
       final url = handler.getEmojiUrl(name);
       if (url.isEmpty) continue; // 不是已知 emoji,保持原文
       if (match.start > cursor) {
-        children.add(TextSpan(text: text.substring(cursor, match.start)));
+        children.add(EmojiTypography.span(text.substring(cursor, match.start), family: notoEmojiFamily));
       }
       children.add(
         WidgetSpan(
@@ -88,7 +93,7 @@ class ChatComposerController extends TextEditingController {
       );
     }
     if (cursor < text.length) {
-      children.add(TextSpan(text: text.substring(cursor)));
+      children.add(EmojiTypography.span(text.substring(cursor), family: notoEmojiFamily));
     }
     return TextSpan(style: style, children: children);
   }

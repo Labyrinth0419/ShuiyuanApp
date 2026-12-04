@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/emoji.dart';
+import '../utils/noto_emoji.dart';
 import '../services/discourse/discourse_service.dart';
 import 'core_providers.dart';
 
@@ -20,8 +21,7 @@ import 'core_providers.dart';
 /// 1. 有磁盘快照 → **立即 emit**(面板 0ms 出结构);
 /// 2. 后台拉最新 → 与快照比对,**有变化才落盘 + 再 emit**(面板原地
 ///    刷新,当场生效;无变化零重建);
-/// 3. 无快照(首装)→ 行为同旧:等网络,单次 emit;网络失败且无
-///    快照才进 error 态。
+/// 3. 无快照时先提供随包标准表情，再用水源目录更新。
 final emojiGroupsProvider =
     StreamProvider<Map<String, List<Emoji>>>((ref) async* {
   final service = ref.watch(discourseServiceProvider);
@@ -53,10 +53,18 @@ final emojiGroupsProvider =
     }
   }
 
-  // 无快照:等网络(首装唯一一次),成功即落盘。
-  final fresh = await service.getEmojisRaw();
-  unawaited(_EmojiSnapshotStore.save(jsonEncode(fresh)));
-  yield parseEmojiGroups(fresh);
+  // 从未联网也能打开标准表情盘；服务端返回后再补齐自定义表情。
+  yield NotoEmoji.offlineGroups;
+  try {
+    final fresh = await service.getEmojisRaw();
+    final groups = parseEmojiGroups(fresh);
+    if (groups.isNotEmpty) {
+      unawaited(_EmojiSnapshotStore.save(jsonEncode(fresh)));
+      yield groups;
+    }
+  } catch (e) {
+    debugPrint('[EmojiProvider] 使用内置标准表情：$e');
+  }
 });
 
 /// /emojis.json 的磁盘快照(ApplicationSupport 下单文件)。

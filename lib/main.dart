@@ -44,7 +44,7 @@ import 'services/eruda_settings_service.dart';
 import 'services/update_service.dart';
 import 'services/update_checker_helper.dart';
 import 'package:fluxdo_render/fluxdo_render.dart'
-    show FlattenCache, FoldShiftHook, ParagraphLayoutCache;
+    show EmojiTypography, FlattenCache, FoldShiftHook, ParagraphLayoutCache;
 
 import 'services/clipboard_topic_link_service.dart';
 import 'services/deep_link_service.dart';
@@ -75,6 +75,7 @@ import 'utils/scroll_busy_signal.dart';
 import 'theme/theme_resolver.dart';
 import 'widgets/common/app_background_layer.dart';
 import 'utils/time_utils.dart';
+import 'utils/noto_emoji.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ai_model_manager/ai_model_manager.dart';
@@ -139,6 +140,12 @@ Future<void> main() async {
   // Impeller 纹理上传并发,图密话题快滚 raster 尖峰的对症闸门,
   // 见 image_decode_gate.dart)。
   FluxdoWidgetsBinding.ensureInitialized();
+  EmojiTypography.fontFamily = notoEmojiFamily;
+  LicenseRegistry.addLicense(() async* {
+    for (final (label, file) in [('Noto Color Emoji', 'LICENSE'), ('Discourse Emoji / Unicode', 'DATA_LICENSES.txt')]) {
+      yield LicenseEntryWithLineBreaks([label], await rootBundle.loadString('assets/fonts/noto_emoji/$file'));
+    }
+  });
 
   // just_audio 不自带 Windows/Linux 实现,必须在创建 AudioPlayer 前注册
   // 后端,否则会落回不存在的 MethodChannel 实现。两平台后端不同:
@@ -458,7 +465,13 @@ Future<void> main() async {
 /// 只给 textTheme/primaryTextTheme 注入中文 fallback，保留 ThemeData 原本的
 /// fontFamily 与 weight 配置（避免覆盖 Android OEM 字体导致视觉变粗）。
 ThemeData _withChineseFallback(ThemeData base) {
-  final fallback = SystemChineseFont.fontFamilyFallback;
+  // Noto 自带空格、数字和 # 的宽字形。先匹配平台正文字体，否则 Android 的数字也会被画成全宽。
+  final latin = switch (defaultTargetPlatform) {
+    TargetPlatform.windows => 'Segoe UI',
+    TargetPlatform.iOS || TargetPlatform.macOS => '.AppleSystemUIFont',
+    _ => 'sans-serif',
+  };
+  final fallback = [latin, notoEmojiFamily, ...SystemChineseFont.fontFamilyFallback];
   return base.copyWith(
     textTheme: base.textTheme.apply(fontFamilyFallback: fallback),
     primaryTextTheme: base.primaryTextTheme.apply(fontFamilyFallback: fallback),

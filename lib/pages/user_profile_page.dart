@@ -2919,8 +2919,7 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage>
         !emoji.contains(RegExp(r'[^\x00-\x7F]'));
 
     if (isEmojiName) {
-      final cleanName = emoji.replaceAll(':', '');
-      final emojiUrl = _getEmojiUrl(cleanName);
+      final emojiUrl = _getEmojiUrl(emoji);
 
       return Image(
         image: emojiImageProvider(emojiUrl),

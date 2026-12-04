@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/emoji.dart';
 import '../../providers/discourse_providers.dart';
-import '../../services/emoji_handler.dart';
+import '../../utils/noto_emoji.dart';
+import '../../utils/url_helper.dart';
+import '../common/noto_emoji_glyph.dart';
 import '../../services/discourse_cache_manager.dart';
 import '../../utils/dialog_utils.dart';
 import '../common/app_bottom_sheet.dart';
@@ -448,7 +450,7 @@ class _EmojiPickerState extends ConsumerState<EmojiPicker>
                             final firstEmoji =
                                 emojiGroups[groupKeys[groupIndex]]!.first;
                             icon = _EmojiCell(
-                              name: firstEmoji.name,
+                              emoji: firstEmoji,
                               width: 24,
                               height: 24,
                               decodeSize: 48,
@@ -568,7 +570,7 @@ class _EmojiPickerState extends ConsumerState<EmojiPicker>
           message: ':${emoji.name}:',
           child: Padding(
             padding: const EdgeInsets.all(4.0),
-            child: _EmojiCell(name: emoji.name, decodeSize: 64),
+            child: _EmojiCell(emoji: emoji, decodeSize: 64),
           ),
         ),
       ),
@@ -607,22 +609,25 @@ extension StringExtension on String {
 /// 稳态零视觉差异。
 class _EmojiCell extends StatelessWidget {
   const _EmojiCell({
-    required this.name,
+    required this.emoji,
     required this.decodeSize,
     this.width,
     this.height,
   });
 
-  final String name;
+  final Emoji emoji;
   final int decodeSize;
   final double? width;
   final double? height;
 
   @override
   Widget build(BuildContext context) {
+    final url = UrlHelper.resolveUrlWithCdn(emoji.url);
+    final glyph = NotoEmoji.forUrl(url);
+    if (glyph != null) return NotoEmojiGlyph(glyph, width: width, height: height);
     return Image(
       image: ResizeImage(
-        emojiImageProvider(EmojiHandler().getEmojiUrl(name)),
+        emojiImageProvider(url),
         width: decodeSize,
         height: decodeSize,
         policy: ResizeImagePolicy.fit,
@@ -800,7 +805,7 @@ class _EmojiSearchViewState extends State<_EmojiSearchView> {
                         message: ':${emoji.name}:',
                         child: Padding(
                           padding: const EdgeInsets.all(4.0),
-                          child: _EmojiCell(name: emoji.name, decodeSize: 64),
+                          child: _EmojiCell(emoji: emoji, decodeSize: 64),
                         ),
                       ),
                     );
@@ -1005,7 +1010,7 @@ class _EmojiSearchSheetState extends State<_EmojiSearchSheet> {
                           message: ':${emoji.name}:',
                           child: Padding(
                             padding: const EdgeInsets.all(4.0),
-                            child: _EmojiCell(name: emoji.name, decodeSize: 80),
+                            child: _EmojiCell(emoji: emoji, decodeSize: 80),
                           ),
                         ),
                       );

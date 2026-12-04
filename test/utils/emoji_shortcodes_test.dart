@@ -96,7 +96,7 @@ void main() {
     test('builds tone emoji urls with discourse path format', () {
       expect(
         EmojiHandler().getEmojiUrl('wave:t3'),
-        endsWith('/images/emoji/twitter/wave/t3.png?v=12'),
+        endsWith('/images/emoji/noto/wave/3.png?v=16'),
       );
     });
   });

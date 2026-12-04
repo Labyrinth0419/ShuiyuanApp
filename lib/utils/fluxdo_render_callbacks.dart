@@ -27,6 +27,8 @@ import '../providers/selected_topic_provider.dart';
 import '../services/discourse_cache_manager.dart';
 import '../services/discourse/discourse_service.dart';
 import '../services/emoji_handler.dart';
+import 'noto_emoji.dart';
+import '../widgets/common/noto_emoji_glyph.dart';
 import '../services/highlighter_service.dart';
 import '../services/media_compat_service.dart';
 import '../services/toast_service.dart';
@@ -277,6 +279,8 @@ class FluxdoRenderCallbacks {
       return Text(emoji.name.isEmpty ? ':?:' : ':${emoji.name}:');
     }
     final resolvedUrl = UrlHelper.resolveUrlWithCdn(emoji.url);
+    final glyph = NotoEmoji.forUrl(resolvedUrl);
+    if (glyph != null) return NotoEmojiGlyph(glyph, width: size, height: size);
     // 按显示尺寸 × dpr 解码:动图 emoji 是全帧驻留内存(GIF 每帧一张位图),
     // 原图尺寸解码内存翻倍且无视觉收益
     final dpr = MediaQuery.devicePixelRatioOf(ctx);

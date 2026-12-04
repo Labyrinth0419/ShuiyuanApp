@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:fluxdo_render/fluxdo_render.dart' show EmojiTypography;
 import '../../services/emoji_handler.dart';
 import '../../services/discourse_cache_manager.dart';
 import '../../utils/emoji_shortcodes.dart';
+import '../../utils/noto_emoji.dart';
+import 'noto_emoji_glyph.dart';
 
 /// 轻量级 Emoji 文本组件
 ///
@@ -33,7 +36,7 @@ class EmojiText extends StatelessWidget {
     final spans = _buildSpans(context);
 
     // 如果没有 emoji，直接返回普通 Text
-    if (spans.length == 1 && spans.first is TextSpan) {
+    if (_isPlainText(spans)) {
       return Text(
         text,
         style: style,
@@ -66,14 +69,10 @@ class EmojiText extends StatelessWidget {
     TextStyle? style, {
     bool preserveSourceLength = false,
   }) {
-    if (!text.contains(':')) {
-      return [TextSpan(text: text)];
-    }
+    if (!text.contains(':')) return unicodeSpans(text);
     final matches = emojiRegex.allMatches(text);
 
-    if (matches.isEmpty) {
-      return [TextSpan(text: text)];
-    }
+    if (matches.isEmpty) return unicodeSpans(text);
 
     final spans = <InlineSpan>[];
     int lastEnd = 0;
@@ -81,7 +80,7 @@ class EmojiText extends StatelessWidget {
     for (final match in matches) {
       // 添加 emoji 前的文本
       if (match.start > lastEnd) {
-        spans.add(TextSpan(text: text.substring(lastEnd, match.start)));
+        spans.addAll(unicodeSpans(text.substring(lastEnd, match.start)));
       }
 
       final emojiName = match.group(1)!;
@@ -101,11 +100,13 @@ class EmojiText extends StatelessWidget {
 
     // 添加剩余文本
     if (lastEnd < text.length) {
-      spans.add(TextSpan(text: text.substring(lastEnd)));
+      spans.addAll(unicodeSpans(text.substring(lastEnd)));
     }
 
     return spans;
   }
+
+  static List<TextSpan> unicodeSpans(String text) => [EmojiTypography.span(text, family: notoEmojiFamily)];
 
   static WidgetSpan _buildEmojiWidgetSpan(
     BuildContext context,
@@ -119,6 +120,16 @@ class EmojiText extends StatelessWidget {
 
     // 获取 emoji URL
     final emojiUrl = EmojiHandler().getEmojiUrl(emojiName);
+    final glyph = NotoEmoji.forUrl(emojiUrl);
+    if (glyph != null) {
+      return WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 1),
+          child: NotoEmojiGlyph(glyph, width: emojiSize, height: emojiSize),
+        ),
+      );
+    }
 
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
@@ -144,6 +155,11 @@ class EmojiText extends StatelessWidget {
   }
 }
 
+bool _isPlainText(List<InlineSpan> spans) =>
+    spans.length == 1 &&
+    spans.single is TextSpan &&
+    (spans.single as TextSpan).children == null;
+
 /// 可选择的 Emoji 文本组件
 ///
 /// 用于需要支持文本选择的场景（如话题详情页标题）
@@ -159,7 +175,7 @@ class SelectableEmojiText extends StatelessWidget {
     final spans = EmojiText.buildEmojiSpans(context, text, style);
 
     // 如果没有 emoji，直接返回普通 SelectableText
-    if (spans.length == 1 && spans.first is TextSpan) {
+    if (_isPlainText(spans)) {
       return SelectableText(text, key: textKey, style: style);
     }
 

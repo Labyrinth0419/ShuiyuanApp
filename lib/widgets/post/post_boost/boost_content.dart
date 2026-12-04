@@ -156,7 +156,7 @@ class BoostContentParser {
 
     final src = element.attributes['src'] ?? '';
     final match = RegExp(
-      r'/emoji/[^/]+/([^/?#]+?)(?:/(t\d))?\.png',
+      r'/emoji/[^/]+/([^/?#]+?)(?:/t?([2-6]))?\.png',
       caseSensitive: false,
     ).firstMatch(src);
 
@@ -170,7 +170,7 @@ class BoostContentParser {
       return '';
     }
 
-    return tone == null ? base : '$base:$tone';
+    return tone == null ? base : '$base:t$tone';
   }
 }
 

@@ -1,4 +1,6 @@
 import 'package:flutter/painting.dart';
+import '../utils/noto_emoji.dart';
+import '../widgets/common/noto_emoji_glyph.dart';
 import 'package:native_animated_image/native_animated_image.dart'
     show NativeAnimatedImageProvider;
 import 'avif_image_provider.dart';
@@ -68,6 +70,8 @@ ImageProvider discourseImageProvider(
   String bucket = BlobImageCache.contentBucket,
   DownloadPriority priority = DownloadPriority.normal,
 }) {
+  final glyph = NotoEmoji.forUrl(url);
+  if (glyph != null) return NotoEmojiImage(glyph, scale: scale);
   if (_isAvifUrl(url)) {
     return AvifImageProvider(url, scale: scale, bucket: bucket);
   }
@@ -86,12 +90,10 @@ ImageProvider discourseImageProvider(
   );
 }
 
-/// 创建 Emoji 图片 Provider
-///
-/// 走 [BlobImageCache](Telegram 式 MD5 确定性寻址,零 sqlite 索引)。
-/// emoji 全集实测 100% 静态 PNG,单一路径即可;64px 目标尺寸走解码
-/// 闸门的小图旁路,由引擎 worker 池并行解码。
+/// 标准表情由随包字体提供；水源自定义图片保留原 URL 和缓存。
 ImageProvider emojiImageProvider(String url, {double scale = 1.0}) {
+  final glyph = NotoEmoji.forUrl(url);
+  if (glyph != null) return NotoEmojiImage(glyph, scale: scale);
   return BlobImageProvider(
     url,
     bucket: BlobImageCache.emojiBucket,

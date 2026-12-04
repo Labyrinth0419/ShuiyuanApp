@@ -230,8 +230,13 @@ flutter:
     - assets/icons/thinking/
     - assets/polyfill/
     - assets/cook/
+    - assets/fonts/noto_emoji/LICENSE
+    - assets/fonts/noto_emoji/DATA_LICENSES.txt
 
   fonts:
+    - family: ShuiyuanNotoEmoji
+      fonts:
+        - asset: assets/fonts/noto_emoji/NotoColorEmoji.ttf
     - family: MiSans
       fonts:
         # MiSans Variable Font，单文件覆盖 100-900 全部 weight。

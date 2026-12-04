@@ -1155,8 +1155,7 @@ Widget _buildStatusEmoji(UserStatus status) {
       emoji.contains(RegExp(r'[a-zA-Z0-9_]')) && !emoji.contains(RegExp(r'[^\x00-\x7F]'));
 
   if (isEmojiName) {
-    final cleanName = emoji.replaceAll(':', '');
-    final emojiUrl = EmojiHandler().getEmojiUrl(cleanName);
+    final emojiUrl = EmojiHandler().getEmojiUrl(emoji);
 
     return Image(
       image: emojiImageProvider(emojiUrl),

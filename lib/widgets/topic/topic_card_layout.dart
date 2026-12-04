@@ -2,12 +2,15 @@ import 'dart:ui' as ui;
 
 import 'package:app_icons/app_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:fluxdo_render/fluxdo_render.dart' show EmojiTypography;
 
 import '../../models/category.dart';
 import '../../models/search_result.dart';
 import '../../models/topic.dart';
 import '../../models/topic_card_style.dart';
 import '../../utils/color_utils.dart';
+import '../../utils/noto_emoji.dart';
+import '../../utils/emoji_shortcodes.dart';
 import '../../utils/number_utils.dart';
 import '../../utils/time_utils.dart';
 
@@ -616,7 +619,7 @@ class TopicCardLayout {
       tb.addPlaceholder(19, 15, ui.PlaceholderAlignment.middle);
       pendingTitleIcons.add(_iconParagraph(icon, 15, color));
     }
-    final emojiNames = <String>[];
+    final emojiUrls = <String>[];
     for (final (text, highlighted) in titleSegments) {
       if (highlighted) {
         tb.pushStyle(_tStyle(
@@ -627,12 +630,12 @@ class TopicCardLayout {
           height: 1.3,
           background: scheme.primaryContainer,
         ));
-        tb.addText(text);
+        _addUnicodeText(tb, text);
         tb.pop();
       } else if (parseTitleEmoji && text.contains(':')) {
-        emojiNames.addAll(_addTextWithEmoji(tb, text, titleFontSize));
+        emojiUrls.addAll(_addTextWithEmoji(tb, text, titleFontSize, emojiUrlOf));
       } else {
-        tb.addText(text);
+        _addUnicodeText(tb, text);
       }
     }
     // 普通卡标题右侧要让出未读槽位宽;私信卡主题行满宽
@@ -648,8 +651,8 @@ class TopicCardLayout {
         titleIcons.add((rect, pendingTitleIcons[i]));
       } else {
         final emojiIdx = i - pendingTitleIcons.length;
-        if (emojiIdx < emojiNames.length) {
-          titleEmojis.add((rect, emojiUrlOf(emojiNames[emojiIdx])));
+        if (emojiIdx < emojiUrls.length) {
+          titleEmojis.add((rect, emojiUrls[emojiIdx]));
         }
       }
     }
@@ -1012,27 +1015,37 @@ class TopicCardLayout {
     return rightX;
   }
 
-  /// 文本写入 builder:`:name:` 段转 emoji 占位;返回按序 emoji 名
+  /// 标准字形直接进入段落排版；只有自定义图片需要占位并异步加载。
   List<String> _addTextWithEmoji(
-    ui.ParagraphBuilder b,
-    String text,
-    double fontSize,
+    ui.ParagraphBuilder b, String text, double fontSize, String Function(String) emojiUrlOf,
   ) {
-    final names = <String>[];
-    final re = RegExp(r':([a-z0-9_+\-]+):');
+    final urls = <String>[];
     var last = 0;
-    for (final m in re.allMatches(text)) {
-      if (m.start > last) b.addText(text.substring(last, m.start));
-      names.add(m.group(1)!);
-      b.addPlaceholder(
-        fontSize + 4,
-        fontSize + 4,
-        ui.PlaceholderAlignment.middle,
-      );
+    for (final m in emojiShortcodeRegex.allMatches(text)) {
+      if (m.start > last) _addUnicodeText(b, text.substring(last, m.start));
+      final url = emojiUrlOf(m[1]!);
+      final glyph = NotoEmoji.forUrl(url);
+      if (glyph != null) {
+        b.pushStyle(ui.TextStyle(fontFamily: notoEmojiFamily));
+        b.addText(glyph);
+        b.pop();
+      } else {
+        urls.add(url);
+        b.addPlaceholder(fontSize + 4, fontSize + 4, ui.PlaceholderAlignment.middle);
+      }
       last = m.end;
     }
-    if (last < text.length) b.addText(text.substring(last));
-    return names;
+    if (last < text.length) _addUnicodeText(b, text.substring(last));
+    return urls;
+  }
+
+  static void _addUnicodeText(ui.ParagraphBuilder b, String text) {
+    if (!EmojiTypography.hasPresentation(text)) { b.addText(text); return; }
+    for (final (part, emoji) in EmojiTypography.textRuns(text)) {
+      if (emoji) b.pushStyle(ui.TextStyle(fontFamily: notoEmojiFamily));
+      b.addText(part);
+      if (emoji) b.pop();
+    }
   }
 
   void _layoutStats(
