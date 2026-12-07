@@ -50,7 +50,12 @@ class TopicBottomBar extends StatelessWidget {
     this.onShowNestedView,
   });
 
-  bool get _hasActiveFilter => isSummaryMode || isActivityMode || isAuthorOnlyMode || isTopLevelMode || isNestedMode;
+  bool get _hasActiveFilter =>
+      isSummaryMode ||
+      isActivityMode ||
+      isAuthorOnlyMode ||
+      isTopLevelMode ||
+      isNestedMode;
 
   @override
   Widget build(BuildContext context) {
@@ -60,9 +65,7 @@ class TopicBottomBar extends StatelessWidget {
     return Container(
       height: 80,
       padding: EdgeInsets.only(bottom: bottomPadding),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-      ),
+      decoration: BoxDecoration(color: theme.colorScheme.surface),
       child: Row(
         children: [
           const SizedBox(width: 8),
@@ -90,30 +93,61 @@ class TopicBottomBar extends StatelessWidget {
     );
   }
 
-  /// 激活态：紧凑图标按钮 + 小关闭按钮
+  /// 激活态：带筛选名与关闭图标的紧凑胶囊，明确表达点击可取消筛选
   Widget _buildActiveFilterChip(BuildContext context, ThemeData theme) {
-    final (icon, _) = _activeFilterInfo(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          onPressed: isLoading ? null : onCancelFilter,
-          icon: Icon(icon, color: theme.colorScheme.primary),
-          style: IconButton.styleFrom(
-            backgroundColor: theme.colorScheme.primaryContainer,
+    final (icon, label) = _activeFilterInfo(context);
+    final scheme = theme.colorScheme;
+    return Tooltip(
+      message: '取消「$label」',
+      child: Material(
+        color: scheme.primaryContainer,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: isLoading ? null : onCancelFilter,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: scheme.onPrimaryContainer),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Symbols.close_rounded,
+                  size: 14,
+                  color: scheme.onPrimaryContainer.withValues(alpha: 0.8),
+                ),
+              ],
+            ),
           ),
-          iconSize: 20,
-          visualDensity: VisualDensity.compact,
         ),
-      ],
+      ),
     );
   }
 
   (IconData, String) _activeFilterInfo(BuildContext context) {
-    if (isSummaryMode) return (Symbols.local_fire_department_rounded, context.l10n.topicDetail_hotOnly);
-    if (isActivityMode) return (Symbols.history_rounded, context.l10n.topicDetail_sortByActivity);
-    if (isAuthorOnlyMode) return (Symbols.person_rounded, context.l10n.topicDetail_authorOnly);
-    if (isTopLevelMode) return (Symbols.account_tree_rounded, context.l10n.topicDetail_topLevelOnly);
+    if (isSummaryMode)
+      return (
+        Symbols.local_fire_department_rounded,
+        context.l10n.topicDetail_hotOnly,
+      );
+    if (isActivityMode)
+      return (Symbols.history_rounded, context.l10n.topicDetail_sortByActivity);
+    if (isAuthorOnlyMode)
+      return (Symbols.person_rounded, context.l10n.topicDetail_authorOnly);
+    if (isTopLevelMode)
+      return (
+        Symbols.account_tree_rounded,
+        context.l10n.topicDetail_topLevelOnly,
+      );
     if (isNestedMode) return (Symbols.forum_rounded, context.l10n.nested_title);
     return (Symbols.filter_list_rounded, '');
   }
@@ -146,8 +180,11 @@ class TopicBottomBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Symbols.history_rounded,
-                    size: 20, color: theme.colorScheme.onSurface),
+                Icon(
+                  Symbols.history_rounded,
+                  size: 20,
+                  color: theme.colorScheme.onSurface,
+                ),
                 const SizedBox(width: 12),
                 Text(context.l10n.topicDetail_sortByActivity),
               ],
@@ -159,8 +196,11 @@ class TopicBottomBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Symbols.local_fire_department_rounded,
-                    size: 20, color: theme.colorScheme.onSurface),
+                Icon(
+                  Symbols.local_fire_department_rounded,
+                  size: 20,
+                  color: theme.colorScheme.onSurface,
+                ),
                 const SizedBox(width: 12),
                 Text(context.l10n.topicDetail_hotOnly),
               ],
@@ -171,8 +211,11 @@ class TopicBottomBar extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Symbols.person_rounded,
-                  size: 20, color: theme.colorScheme.onSurface),
+              Icon(
+                Symbols.person_rounded,
+                size: 20,
+                color: theme.colorScheme.onSurface,
+              ),
               const SizedBox(width: 12),
               Text(context.l10n.topicDetail_authorOnly),
             ],
@@ -183,8 +226,11 @@ class TopicBottomBar extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Symbols.account_tree_rounded,
-                  size: 20, color: theme.colorScheme.onSurface),
+              Icon(
+                Symbols.account_tree_rounded,
+                size: 20,
+                color: theme.colorScheme.onSurface,
+              ),
               const SizedBox(width: 12),
               Text(context.l10n.topicDetail_topLevelOnly),
             ],
@@ -196,8 +242,11 @@ class TopicBottomBar extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Symbols.forum_rounded,
-                  size: 20, color: theme.colorScheme.onSurface),
+              Icon(
+                Symbols.forum_rounded,
+                size: 20,
+                color: theme.colorScheme.onSurface,
+              ),
               const SizedBox(width: 12),
               Text(context.l10n.nested_title),
             ],
@@ -232,7 +281,11 @@ class TopicBottomBar extends StatelessWidget {
             value: 'link',
             child: Row(
               children: [
-                Icon(Symbols.link_rounded, size: 20, color: theme.colorScheme.onSurface),
+                Icon(
+                  Symbols.link_rounded,
+                  size: 20,
+                  color: theme.colorScheme.onSurface,
+                ),
                 const SizedBox(width: 12),
                 Text(context.l10n.topicDetail_shareLink),
               ],
@@ -243,7 +296,11 @@ class TopicBottomBar extends StatelessWidget {
             value: 'image',
             child: Row(
               children: [
-                Icon(Symbols.image_rounded, size: 20, color: theme.colorScheme.onSurface),
+                Icon(
+                  Symbols.image_rounded,
+                  size: 20,
+                  color: theme.colorScheme.onSurface,
+                ),
                 const SizedBox(width: 12),
                 Text(context.l10n.topicDetail_generateShareImage),
               ],
@@ -253,7 +310,11 @@ class TopicBottomBar extends StatelessWidget {
           value: 'export',
           child: Row(
             children: [
-              Icon(Symbols.download_rounded, size: 20, color: theme.colorScheme.onSurface),
+              Icon(
+                Symbols.download_rounded,
+                size: 20,
+                color: theme.colorScheme.onSurface,
+              ),
               const SizedBox(width: 12),
               Text(context.l10n.topicDetail_exportArticle),
             ],

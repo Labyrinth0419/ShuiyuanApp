@@ -38,6 +38,7 @@ import '../post_replies_list.dart';
 import '../post_solution_banner.dart';
 import '../../../../post/post_replies_sheet.dart';
 import '../../../../../utils/dialog_utils.dart';
+import '../../../../../utils/platform_utils.dart';
 import '../../../../common/app_bottom_sheet.dart';
 import '../../../../ai/ai_translation_sheet.dart';
 
@@ -368,35 +369,24 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
             ),
           ],
           const SizedBox(height: 12),
-          if (retortEnabled && _retorts.isNotEmpty)
+          if (retortEnabled && _retorts.isNotEmpty) ...[
             Wrap(
               spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final retort in _retorts)
-                  FilterChip(
-                    tooltip: retort.emoji,
-                    selected: retort.mine,
-                    showCheckmark: false,
-                    avatar: Image(
-                      image: emojiImageProvider(
-                        EmojiHandler().getEmojiUrl(retort.emoji),
-                      ),
-                      width: 18,
-                      height: 18,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.emoji_emotions_outlined, size: 18),
-                    ),
-                    label: Text('${retort.count}'),
-                    onSelected:
+                  _buildRetortPill(
+                    theme,
+                    retort,
+                    enabled:
                         canRetort &&
-                            !_isRetorting &&
-                            retort.canToggleAt(DateTime.now(), tolerance)
-                        ? (_) =>
-                              _changeRetort(retort.emoji, withdraw: retort.mine)
-                        : null,
+                        !_isRetorting &&
+                        retort.canToggleAt(DateTime.now(), tolerance),
                   ),
               ],
             ),
+            const SizedBox(height: 8),
+          ],
           PostActionBar(
             post: widget.post,
             isGuest: isGuest,
@@ -469,6 +459,74 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
           ),
         ],
       ),
+    );
+  }
+
+  /// 紧凑型贴表情胶囊，替代默认体积过大的 FilterChip。
+  Widget _buildRetortPill(
+    ThemeData theme,
+    PostRetort retort, {
+    required bool enabled,
+  }) {
+    final scheme = theme.colorScheme;
+    final selected = retort.mine;
+    final bgColor = selected
+        ? scheme.primaryContainer.withValues(alpha: 0.45)
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.35);
+    final borderColor = selected
+        ? scheme.primary.withValues(alpha: 0.45)
+        : scheme.outlineVariant.withValues(alpha: 0.4);
+    final textColor = selected ? scheme.primary : scheme.onSurfaceVariant;
+
+    Widget pill = Material(
+      color: bgColor,
+      shape: StadiumBorder(side: BorderSide(color: borderColor, width: 0.8)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled
+            ? () => _changeRetort(retort.emoji, withdraw: retort.mine)
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image(
+                image: emojiImageProvider(
+                  EmojiHandler().getEmojiUrl(retort.emoji),
+                ),
+                width: 15,
+                height: 15,
+                errorBuilder: (_, _, _) => Icon(
+                  Icons.emoji_emotions_outlined,
+                  size: 15,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '${retort.count}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11.5,
+                  height: 1.1,
+                  color: textColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (PlatformUtils.isDesktop) {
+      pill = Tooltip(message: retort.emoji, child: pill);
+    }
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${retort.emoji} ${retort.count}',
+      child: pill,
     );
   }
 }

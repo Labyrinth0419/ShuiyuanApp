@@ -152,6 +152,7 @@ class _PostItemState extends ConsumerState<PostItem> {
       post: post,
       topicId: widget.topicId,
       onQuoteImage: widget.onQuoteImage,
+      onJumpToPost: widget.onJumpToPost,
       preprocessedCooked: parsed.preprocessed,
       parsedNodes: parsed.nodes,
     );

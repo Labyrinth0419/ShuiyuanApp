@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/s.dart';
 import '../../../../models/topic.dart';
 import '../../../../services/discourse/discourse_service.dart';
+import '../../../../utils/platform_utils.dart';
 import '../../../common/smart_avatar.dart';
 import '../../../user/user_card.dart';
 
 /// 点开楼层的点赞数字才请求名单；折叠时释放分页状态。
 class PostLikeUsers extends StatefulWidget {
   const PostLikeUsers({super.key, required this.postId});
+
   final int postId;
 
   @override
@@ -57,57 +59,111 @@ class _PostLikeUsersState extends State<PostLikeUsers> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (final user in _users)
-              Builder(
-                builder: (avatarContext) => Tooltip(
-                  message: user.username,
-                  child: IconButton(
-                    onPressed: () {
-                      final box = avatarContext.findRenderObject() as RenderBox;
-                      showUserCard(
-                        context: avatarContext,
-                        anchorRect: box.localToGlobal(Offset.zero) & box.size,
-                        username: user.username,
-                        nameFallback: user.name,
-                        avatarFallbackUrl: user.getAvatarUrl(size: 144),
-                      );
-                    },
-                    icon: SmartAvatar(
-                      radius: 16,
-                      imageUrl: user.avatarTemplate.isEmpty
-                          ? null
-                          : user.getAvatarUrl(size: 64),
-                      fallbackText: user.username,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Icon(
+              Icons.favorite_rounded,
+              size: 14,
+              color: Colors.pinkAccent.withValues(alpha: 0.85),
+            ),
+          ),
+          for (final user in _users) _buildUserAvatar(user),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(strokeWidth: 1.8),
+              ),
+            )
+          else if (_failed || _hasMore)
+            Material(
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _load,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    _failed ? context.l10n.common_retry : '更多',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            else if (_failed || _hasMore)
-              TextButton(
-                onPressed: _load,
-                child: Text(_failed ? context.l10n.common_retry : '加载更多'),
-              )
-            else if (_users.isEmpty)
-              const Text('暂无点赞人'),
-          ],
-        ),
+            )
+          else if (_users.isEmpty)
+            Text(
+              '暂无点赞人',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildUserAvatar(ReactionUser user) {
+    return Builder(
+      builder: (avatarContext) {
+        Widget item = Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              final box = avatarContext.findRenderObject() as RenderBox;
+              showUserCard(
+                context: avatarContext,
+                anchorRect: box.localToGlobal(Offset.zero) & box.size,
+                username: user.username,
+                nameFallback: user.name,
+                avatarFallbackUrl: user.getAvatarUrl(size: 144),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: SmartAvatar(
+                radius: 12,
+                imageUrl: user.avatarTemplate.isEmpty
+                    ? null
+                    : user.getAvatarUrl(size: 48),
+                fallbackText: user.username,
+              ),
+            ),
+          ),
+        );
+        if (PlatformUtils.isDesktop) {
+          item = Tooltip(message: user.username, child: item);
+        }
+        return Semantics(button: true, label: user.username, child: item);
+      },
     );
   }
 }

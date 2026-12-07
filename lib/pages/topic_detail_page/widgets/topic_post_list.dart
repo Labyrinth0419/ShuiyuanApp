@@ -1060,6 +1060,7 @@ class _TopicPostListState extends State<TopicPostList> {
         post,
         topicId: detail.id,
         onQuoteImage: onQuoteImage,
+        onJumpToPost: onJumpToPost,
       ),
     );
     _longPostRenderCache[post.id] = entry;

@@ -57,7 +57,7 @@ void main() {
         await tester.pump();
       }
 
-      await click(find.byTooltip('贴表情'));
+      await click(find.byIcon(Icons.add_reaction_outlined));
       expect((likes, picks), (0, 1));
       await click(find.text('3'));
       expect((likes, picks, views), (0, 1, 1));

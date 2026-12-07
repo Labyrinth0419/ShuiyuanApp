@@ -866,6 +866,8 @@ class FluxdoRenderCallbacks {
     // 图片长按/右键菜单的引用回调(对齐 legacy DiscourseWidgetFactory
     // 的 onQuoteImage 字段)。为 null 时菜单隐藏「引用」「复制引用」。
     void Function(String quote, Post post)? onQuoteImage,
+    // 同话题内引用或链接指向本话题楼层时，直接平滑跳转而不重新推入详情页。
+    void Function(int postNumber)? onJumpToPost,
     String? preprocessedCooked,
     List<BlockNode>? parsedNodes,
     List<ImageRun>? lightboxImageRuns,
@@ -937,6 +939,13 @@ class FluxdoRenderCallbacks {
           ctx,
           href,
           onInternalLinkTap: (innerTopicId, topicSlug, postNumber) {
+            if (topicId != null &&
+                innerTopicId == topicId &&
+                postNumber != null &&
+                onJumpToPost != null) {
+              onJumpToPost(postNumber);
+              return;
+            }
             _defaultInternalLinkTap(ctx, innerTopicId, topicSlug, postNumber);
           },
         );

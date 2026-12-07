@@ -96,65 +96,67 @@ class PostActionBar extends StatelessWidget {
         return ValueListenableBuilder<bool>(
           valueListenable: showRepliesNotifier,
           builder: (context, showReplies, _) {
-            return GestureDetector(
-              onTap: isLoadingReplies ? null : onToggleReplies,
-              child: Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
+            return Material(
+              color: showReplies
+                  ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
+                  : theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.3,
+                    ),
+              shape: StadiumBorder(
+                side: BorderSide(
                   color: showReplies
-                      ? theme.colorScheme.primaryContainer.withValues(
-                          alpha: 0.3,
-                        )
-                      : theme.colorScheme.surfaceContainerHighest.withValues(
-                          alpha: 0.3,
-                        ),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: showReplies
-                        ? theme.colorScheme.primary.withValues(alpha: 0.2)
-                        : Colors.transparent,
-                  ),
+                      ? theme.colorScheme.primary.withValues(alpha: 0.2)
+                      : Colors.transparent,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isLoadingReplies && replies.isEmpty)
-                      const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else ...[
-                      Icon(
-                        Symbols.chat_bubble_rounded,
-                        size: 15,
-                        color: showReplies
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${post.replyCount}',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: showReplies
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        showReplies
-                            ? Symbols.keyboard_arrow_up_rounded
-                            : Symbols.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: showReplies
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: isLoadingReplies ? null : onToggleReplies,
+                child: SizedBox(
+                  height: 36,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isLoadingReplies && replies.isEmpty)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        else ...[
+                          Icon(
+                            Symbols.chat_bubble_rounded,
+                            size: 15,
+                            color: showReplies
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${post.replyCount}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: showReplies
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            showReplies
+                                ? Symbols.keyboard_arrow_up_rounded
+                                : Symbols.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: showReplies
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );
@@ -177,51 +179,17 @@ class PostActionBar extends StatelessWidget {
     if (!isGuest) {
       if (canRetort) {
         actions.add(
-          IconButton(
+          _iconCircle(
+            theme,
             tooltip: '贴表情',
-            icon: const Icon(Icons.add_reaction_outlined, size: 20),
-            onPressed: onPickRetort,
+            icon: Icons.add_reaction_outlined,
+            onTap: onPickRetort,
           ),
         );
       }
       final hideLike = isPvAnswer && !pvLikesOnAnswers;
       if (!hideLike && (like.canToggle || like.acted || like.count > 0)) {
-        final filled = like.acted || isOwnPost;
-        actions.add(
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (like.count > 0)
-                Tooltip(
-                  message: '查看点赞人',
-                  child: TextButton(
-                    onPressed: onToggleLikeUsers,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(40, 40),
-                    ),
-                    child: Text('${like.count}'),
-                  ),
-                ),
-              IconButton(
-                tooltip: isOwnPost
-                    ? '不能给自己点赞'
-                    : like.acted
-                    ? (like.canToggle ? '取消点赞' : '已点赞')
-                    : '点赞',
-                icon: Icon(
-                  filled
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: like.acted ? Colors.pinkAccent : null,
-                  size: 22,
-                ),
-                onPressed: !isOwnPost && like.canToggle && !isLiking
-                    ? onToggleLike
-                    : null,
-              ),
-            ],
-          ),
-        );
+        actions.add(_buildLikePill(theme));
       }
       if (!isOwnPost && canBoost && !hasBoosts) {
         actions.add(
@@ -256,26 +224,130 @@ class PostActionBar extends StatelessWidget {
     return actions;
   }
 
+  /// 将点赞图标与点赞数合并为一体化胶囊，与左侧回复胶囊和右侧圆形按钮保持统一比例。
+  Widget _buildLikePill(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final filled = like.acted || isOwnPost;
+    final canToggleLike = !isOwnPost && like.canToggle && !isLiking;
+    final activeColor = like.acted
+        ? Colors.pinkAccent
+        : scheme.onSurfaceVariant;
+    final bgColor = like.acted
+        ? Colors.pinkAccent.withValues(alpha: 0.12)
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.3);
+    final borderColor = like.acted
+        ? Colors.pinkAccent.withValues(alpha: 0.32)
+        : Colors.transparent;
+
+    final heartIcon = Icon(
+      filled ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      color: activeColor,
+      size: 18,
+    );
+
+    // 无人点赞时退化为与其他操作一致的 36x36 圆形按钮
+    if (like.count <= 0) {
+      Widget btn = Material(
+        color: bgColor,
+        shape: CircleBorder(side: BorderSide(color: borderColor)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canToggleLike ? onToggleLike : null,
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Center(child: heartIcon),
+          ),
+        ),
+      );
+      if (PlatformUtils.isDesktop) {
+        btn = Tooltip(message: isOwnPost ? '不能给自己点赞' : '点赞', child: btn);
+      }
+      return Semantics(button: true, label: '点赞', child: btn);
+    }
+
+    // 有赞数时，图标与数字合并在同一圆角胶囊内：点爱心切赞、点数看名单（本人帖子整颗均可看名单）
+    final heartPart = InkWell(
+      onTap: canToggleLike
+          ? onToggleLike
+          : (isOwnPost ? onToggleLikeUsers : null),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(11, 0, 4, 0),
+        child: SizedBox(height: 36, child: Center(child: heartIcon)),
+      ),
+    );
+    final countPart = InkWell(
+      onTap: onToggleLikeUsers,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(2, 0, 11, 0),
+        child: SizedBox(
+          height: 36,
+          child: Center(
+            child: Text(
+              '${like.count}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: activeColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Material(
+      color: bgColor,
+      shape: StadiumBorder(side: BorderSide(color: borderColor)),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (PlatformUtils.isDesktop)
+            Tooltip(
+              message: isOwnPost
+                  ? '查看点赞人'
+                  : like.acted
+                  ? (like.canToggle ? '取消点赞' : '已点赞')
+                  : '点赞',
+              child: heartPart,
+            )
+          else
+            heartPart,
+          if (PlatformUtils.isDesktop)
+            Tooltip(message: '查看点赞人', child: countPart)
+          else
+            countPart,
+        ],
+      ),
+    );
+  }
+
   Widget _iconCircle(
     ThemeData theme, {
     String? tooltip,
     required IconData icon,
     required VoidCallback? onTap,
   }) {
-    Widget child = GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 36,
-        width: 36,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.3,
+    Widget child = Material(
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 36,
+          width: 36,
+          child: Icon(
+            icon,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          shape: BoxShape.circle,
         ),
-        child: Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
       ),
     );
+    if (tooltip != null) {
+      child = Semantics(button: true, label: tooltip, child: child);
+    }
     // Tooltip(OverlayPortal + 手势 + MouseRegion)单个构建 ~0.8ms,
     // 且触摸端长按气泡几乎不可达(这些按钮是即时 tap 动作),只在
     // 桌面端保留(hover 提示有真实价值)。楼层挂载路径上每省一点

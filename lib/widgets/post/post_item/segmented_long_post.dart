@@ -48,6 +48,7 @@ class NewEngineLongPostData {
     // / linkHandler)。NewEngineLongPostData 本身无需新增字段(callbacks 闭包已捕获)。
     int? topicId,
     void Function(String quote, Post post)? onQuoteImage,
+    void Function(int postNumber)? onJumpToPost,
   }) {
     final parseData = RenderParseCache.longPost(post, () {
       final preprocessed = FluxdoRenderCallbacks.preprocessCookedForRender(
@@ -72,6 +73,7 @@ class NewEngineLongPostData {
       post: post,
       topicId: topicId,
       onQuoteImage: onQuoteImage,
+      onJumpToPost: onJumpToPost,
       preprocessedCooked: parseData.preprocessed,
       // 画廊惰性:首次点图才收集(触发剩余 chunk 解析),构建时零解析成本
       lightboxImageRunsProvider: parseData.collectAllLightboxImageRuns,

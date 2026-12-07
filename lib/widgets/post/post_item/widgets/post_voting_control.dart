@@ -59,8 +59,7 @@ class _PostVotingControlState extends ConsumerState<PostVotingControl> {
   void didUpdateWidget(PostVotingControl oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.post.id != widget.post.id ||
-        oldWidget.post.postVotingVoteCount !=
-            widget.post.postVotingVoteCount ||
+        oldWidget.post.postVotingVoteCount != widget.post.postVotingVoteCount ||
         oldWidget.post.postVotingUserVotedDirection !=
             widget.post.postVotingUserVotedDirection) {
       _count = widget.post.postVotingVoteCount;
@@ -174,61 +173,98 @@ class _PostVotingControlState extends ConsumerState<PostVotingControl> {
       required IconData icon,
       required Color color,
       required bool active,
+      required String semanticLabel,
       required VoidCallback onTap,
     }) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _isVoting ? null : onTap,
-        child: Padding(
-          padding: vertical
-              ? const EdgeInsets.symmetric(vertical: 6, horizontal: 10)
-              : const EdgeInsets.symmetric(horizontal: 8),
-          child: Icon(
-            icon,
-            size: vertical ? 22 : 18,
-            color: color,
-            fill: active ? 1 : 0,
-            weight: active ? 700 : null,
+      final iconWidget = Icon(
+        icon,
+        size: vertical ? 22 : 18,
+        color: color,
+        fill: active ? 1 : 0,
+        weight: active ? 700 : null,
+      );
+      if (vertical) {
+        return Semantics(
+          button: true,
+          selected: active,
+          label: semanticLabel,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _isVoting ? null : onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+              child: iconWidget,
+            ),
+          ),
+        );
+      }
+      return Semantics(
+        button: true,
+        selected: active,
+        label: semanticLabel,
+        child: InkWell(
+          onTap: _isVoting ? null : onTap,
+          child: SizedBox(
+            height: 36,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Center(child: iconWidget),
+            ),
           ),
         ),
       );
     }
 
-    final countText = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _showVoters,
-      child: Padding(
-        padding: vertical
-            ? const EdgeInsets.symmetric(vertical: 2)
-            : EdgeInsets.zero,
-        child: Text(
-          '$_count',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: _count == 0
-                ? muted.withValues(alpha: 0.7)
-                : (upActive
-                      ? Colors.green
-                      : downActive
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.onSurface),
-            fontWeight: FontWeight.w600,
-            fontSize: vertical ? 14 : null,
-          ),
-        ),
+    final countLabel = Text(
+      '$_count',
+      textAlign: TextAlign.center,
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: _count == 0
+            ? muted.withValues(alpha: 0.7)
+            : (upActive
+                  ? Colors.green
+                  : downActive
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.onSurface),
+        fontWeight: FontWeight.w600,
+        fontSize: vertical ? 14 : null,
       ),
     );
+
+    final canShowVoters =
+        widget.post.postVotingHasVotes || _count != 0 || _direction != null;
+    final countText = vertical
+        ? GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: canShowVoters ? _showVoters : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: countLabel,
+            ),
+          )
+        : InkWell(
+            onTap: canShowVoters ? _showVoters : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 22, minHeight: 36),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Center(child: countLabel),
+              ),
+            ),
+          );
 
     final upArrow = arrow(
       icon: Symbols.arrow_upward_rounded,
       color: upColor,
       active: upActive,
+      semanticLabel: '赞成',
       onTap: () => _handleTap('up'),
     );
     final downArrow = arrow(
       icon: Symbols.arrow_downward_rounded,
       color: downColor,
       active: downActive,
+      semanticLabel: '反对',
       onTap: () => _handleTap('down'),
     );
 
@@ -241,19 +277,18 @@ class _PostVotingControlState extends ConsumerState<PostVotingControl> {
       );
     }
 
-    return Container(
-      height: 36,
-      decoration: BoxDecoration(
-        color: _direction != null
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
+    return Material(
+      color: _direction != null
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
+          : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+      shape: StadiumBorder(
+        side: BorderSide(
           color: _direction != null
               ? theme.colorScheme.primary.withValues(alpha: 0.2)
               : Colors.transparent,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [upArrow, countText, downArrow],
@@ -286,8 +321,9 @@ class _PostVotingVotersSheetState extends State<PostVotingVotersSheet> {
 
   Future<void> _load() async {
     try {
-      final (voters, total) =
-          await DiscourseService().getPostVotingVoters(widget.postId);
+      final (voters, total) = await DiscourseService().getPostVotingVoters(
+        widget.postId,
+      );
       if (!mounted) return;
       setState(() {
         _voters = voters;
@@ -411,7 +447,10 @@ class _PostVotingVotersSheetState extends State<PostVotingVotersSheet> {
             ],
             if (downs.isNotEmpty) ...[
               _groupHeader(
-                  theme, S.current.postVoting_votersDown, downs.length),
+                theme,
+                S.current.postVoting_votersDown,
+                downs.length,
+              ),
               for (final v in downs) _voterRow(theme, v),
             ],
             if (_total > voters.length)
@@ -435,8 +474,10 @@ class _PostVotingVotersSheetState extends State<PostVotingVotersSheet> {
       contentPadding: EdgeInsets.zero,
       titleWidget: Row(
         children: [
-          Icon(Symbols.thumbs_up_down_rounded,
-              color: theme.colorScheme.primary),
+          Icon(
+            Symbols.thumbs_up_down_rounded,
+            color: theme.colorScheme.primary,
+          ),
           const SizedBox(width: 8),
           Text(
             S.current.postVoting_votersTitle,
@@ -447,10 +488,7 @@ class _PostVotingVotersSheetState extends State<PostVotingVotersSheet> {
         ],
       ),
       child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: body,
-        ),
+        child: Padding(padding: const EdgeInsets.only(bottom: 16), child: body),
       ),
     );
   }
