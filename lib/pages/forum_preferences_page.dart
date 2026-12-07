@@ -9,6 +9,7 @@ import '../models/forum_preferences.dart';
 import '../services/forum_preferences_api.dart';
 import '../utils/time_utils.dart';
 import '../utils/url_helper.dart';
+import '../widgets/common/cached_image.dart';
 import '../widgets/common/smart_avatar.dart';
 
 class ForumPreferencesPage extends StatefulWidget {
@@ -26,6 +27,7 @@ class _ForumPreferencesPageState extends State<ForumPreferencesPage> {
   ForumPrefSection section = ForumPrefSection.account;
   final edits = <String, dynamic>{};
   Map<String, dynamic>? schedule, emails, feeds;
+  Future<String?>? _cardBackground;
   bool? subscribed;
   bool busy = true;
   String? error;
@@ -42,6 +44,7 @@ class _ForumPreferencesPageState extends State<ForumPreferencesPage> {
     final p = await api.load();
     if (!mounted) return;
     if (!p.sections.contains(section)) section = ForumPrefSection.account;
+    _cardBackground = null;
     prefs = p;
     if (section == ForumPrefSection.account &&
         p.settings['enable_badges'] == true) {
@@ -986,16 +989,50 @@ class _ForumPreferencesPageState extends State<ForumPreferencesPage> {
     return api.uploadImage(path, type);
   }
 
+  Widget _backgroundPreview(String url) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: CachedImage(
+        url: UrlHelper.resolveUrlWithCdn(url),
+        height: 96,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const Text('预览加载失败'),
+      ),
+    ),
+  );
+
   Iterable<Widget> _profileActions(ThemeData theme, ForumPreferences p) sync* {
     final scheme = theme.colorScheme;
     if (p.settings['allow_profile_backgrounds'] == true) {
       for (final (perm, key, label) in [
-        ('can_upload_profile_header', 'profile_background', '个人资料页背景'),
+        ('can_upload_profile_header', 'profile_background', '个人资料标题'),
         ('can_upload_user_card_background', 'card_background', '用户卡片背景'),
       ]) {
         if (p.user[perm] == true) {
+          final field = '${key}_upload_url';
+          final url = p.user[field] as String?;
+          Widget? preview;
+          if (url != null && url.isNotEmpty) {
+            preview = _backgroundPreview(url);
+          } else if (key == 'card_background' && !p.user.containsKey(field)) {
+            // 完整资料可能省略卡片背景，打开此分区时再读取用户卡片。
+            preview = FutureBuilder<String?>(
+              future: _cardBackground ??= api.service
+                  .getUserCard(api.username)
+                  .then((card) => card.cardBackgroundUploadUrl),
+              builder: (_, snapshot) {
+                final image = snapshot.data;
+                if (snapshot.hasError) return const Text('预览加载失败');
+                return image == null || image.isEmpty
+                    ? const SizedBox.shrink()
+                    : _backgroundPreview(image);
+              },
+            );
+          }
           yield ListTile(
             title: Text(label),
+            subtitle: preview,
             trailing: Icon(
               Icons.chevron_right_rounded,
               color: scheme.onSurfaceVariant,
