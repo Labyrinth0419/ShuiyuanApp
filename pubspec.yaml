@@ -45,6 +45,8 @@ dependencies:
   # 编辑器 1:1 预览:跑 Discourse 官方 markdown-it cook bundle
   # (Android/Win/Linux=QuickJS,iOS/macOS=JavaScriptCore,均走 FFI)
   flutter_js: ^0.8.7
+  # 本地插件使用各原生平台统一支持执行时限、堆上限的 QuickJS。
+  jsf: ^1.2.1
   # 自研:native Rust 解码动图(GIF/APNG/动画 WebP),绕开 Flutter Skia
   # multi_frame_codec 在 disposal=2 等场景下的 #85831 bug。
   # 源码:https://github.com/Lingyan000/native_animated_image
@@ -230,6 +232,7 @@ flutter:
     - assets/icons/thinking/
     - assets/polyfill/
     - assets/cook/
+    - assets/plugins/
     - assets/fonts/noto_emoji/LICENSE
     - assets/fonts/noto_emoji/DATA_LICENSES.txt
 

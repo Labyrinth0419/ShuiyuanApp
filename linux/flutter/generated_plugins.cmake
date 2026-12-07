@@ -26,6 +26,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
+  jsf
   native_animated_image_linux
 )
 

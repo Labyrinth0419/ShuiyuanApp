@@ -760,7 +760,20 @@ Map<String, dynamic>? _likeAction(List<dynamic>? summary) => summary
     .where((action) => action['id'] == 2)
     .firstOrNull;
 
-typedef PostRetort = ({String emoji, int count, bool mine, DateTime? updatedAt});
+class PostRetort {
+  const PostRetort(this.emoji, this.usernames, this.mine, this.updatedAt);
+  final String emoji;
+  final List<String> usernames;
+  final bool mine;
+  final DateTime? updatedAt;
+  int get count => usernames.length;
+
+  @override
+  bool operator ==(Object other) => other is PostRetort && emoji == other.emoji &&
+      mine == other.mine && updatedAt == other.updatedAt && listEquals(usernames, other.usernames);
+  @override
+  int get hashCode => Object.hash(emoji, mine, updatedAt, Object.hashAll(usernames));
+}
 
 List<PostRetort> parsePostRetorts(Map<String, dynamic> json) {
   final mine = {
@@ -770,8 +783,8 @@ List<PostRetort> parsePostRetorts(Map<String, dynamic> json) {
   return [
     for (final group in (json['retorts'] as List? ?? const []).whereType<Map>())
       if ((group['usernames'] as List?)?.isNotEmpty == true)
-        (emoji: group['emoji'] as String, count: (group['usernames'] as List).length,
-         mine: mine.containsKey(group['emoji']), updatedAt: mine[group['emoji']]),
+        PostRetort(group['emoji'] as String, List<String>.unmodifiable(group['usernames'] as List),
+            mine.containsKey(group['emoji']), mine[group['emoji']]),
   ];
 }
 

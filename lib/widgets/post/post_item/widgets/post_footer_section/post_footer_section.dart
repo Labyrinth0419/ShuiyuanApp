@@ -7,6 +7,8 @@ import 'package:share_plus/share_plus.dart';
 import 'dart:async';
 import '../../../../../l10n/s.dart';
 import '../../../../../models/topic.dart';
+import '../../../../../plugins/plugin_manifest.dart';
+import '../../../../../plugins/script_labels.dart';
 
 import '../../../../../providers/discourse_providers.dart';
 import '../../../../../providers/ai_translation_provider.dart';
@@ -23,6 +25,12 @@ import '../../../../../services/toast_service.dart';
 import '../../../post_links.dart';
 import '../post_action_bar.dart';
 import '../post_like_users.dart';
+import '../retort_names_panel.dart';
+import '../like_users_disclosure.dart';
+import '../topic_script_note.dart';
+import '../post_script_menu_items.dart';
+import '../post_raw_sheet.dart';
+import '../../../../user/user_card.dart';
 import '../../../../markdown_editor/emoji_picker.dart';
 import '../../../../../services/discourse_cache_manager.dart';
 import '../../../../../services/emoji_handler.dart';
@@ -144,7 +152,6 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
   late List<PostRetort> _retorts;
   bool _isRetorting = false;
   bool _isLiking = false;
-  bool _showLikeUsers = false;
   bool _isBookmarked = false;
   int? _bookmarkId;
   String? _bookmarkName;
@@ -174,7 +181,6 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
   @override
   void didUpdateWidget(PostFooterSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.post.id != widget.post.id) _showLikeUsers = false;
     if (oldWidget.post.id != widget.post.id ||
         oldWidget.post.nativeLike != widget.post.nativeLike) {
       _like = widget.post.nativeLike;
@@ -347,6 +353,8 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!widget.isPrivateMessageTopic)
+            TopicScriptNote(post: widget.post, topicId: widget.topicId),
           PostLinks(
             linkCounts: widget.post.linkCounts,
             // select:整 provider watch 会让任何偏好变化都重建所有在屏帖脚
@@ -370,61 +378,68 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
           ],
           const SizedBox(height: 12),
           if (retortEnabled && _retorts.isNotEmpty) ...[
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final retort in _retorts)
-                  _buildRetortPill(
-                    theme,
-                    retort,
-                    enabled:
-                        canRetort &&
-                        !_isRetorting &&
-                        retort.canToggleAt(DateTime.now(), tolerance),
-                  ),
-              ],
-            ),
+            _buildRetortList(theme, canRetort, tolerance),
             const SizedBox(height: 8),
           ],
-          PostActionBar(
-            post: widget.post,
-            isGuest: isGuest,
-            isOwnPost: isOwnPost,
-            isLiking: _isLiking,
-            like: _like,
-            replies: _replies,
-            isLoadingRepliesNotifier: _isLoadingRepliesNotifier,
-            showRepliesNotifier: _showRepliesNotifier,
-            hideRepliesButton: widget.hideRepliesButton,
-            onToggleLike: _toggleLike,
-            onToggleLikeUsers: () =>
-                setState(() => _showLikeUsers = !_showLikeUsers),
-            canRetort: canRetort,
-            onPickRetort: _isRetorting ? null : _pickRetort,
-            onReply: widget.onReply == null ? null : () => widget.onReply!(),
-            onShowMoreMenu: () => _showMoreMenu(context, theme),
-            onToggleReplies: _toggleReplies,
-            onAddBoost: _openBoostInput,
-            canBoost: _canBoost,
-            // 弹幕模式下 BoostList 不显示，把"+ Boost"按钮的位置让给 action bar
-            hasBoosts: _boosts.isNotEmpty && !(widget.danmakuActive == true),
-            isPostVotingTopic: widget.isPostVotingTopic,
-            // 问答话题:操作栏左侧赞成/反对控件(官方首帖也可投,不按楼层区分)。
-            // 短帖正文左侧已有竖排投票列时不再放胶囊(showVotingControl=false)
-            leadingSlot: (widget.isPostVotingTopic && widget.showVotingControl)
-                ? PostVotingControl(
+          ScriptResults(
+            hook: PluginHook.autoExpandLikes,
+            rows: [
+              if (!isGuest && _like.count > 0) {'likeCount': _like.count},
+            ],
+            builder: (results) => LikeUsersDisclosure(
+              key: ValueKey(('like-list', currentUser, widget.post.id)),
+              autoDelayMs: results
+                  .expand((r) => r)
+                  .whereType<int>()
+                  .firstOrNull,
+              builder: (expanded, toggle) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PostActionBar(
                     post: widget.post,
-                    topicId: widget.topicId,
-                    topicClosed: widget.topicClosed,
-                  )
-                : null,
-          ),
-          if (_showLikeUsers && !isGuest && _like.count > 0)
-            PostLikeUsers(
-              key: ValueKey((widget.post.id, _like.count, _like.acted)),
-              postId: widget.post.id,
+                    isGuest: isGuest,
+                    isOwnPost: isOwnPost,
+                    isLiking: _isLiking,
+                    like: _like,
+                    replies: _replies,
+                    isLoadingRepliesNotifier: _isLoadingRepliesNotifier,
+                    showRepliesNotifier: _showRepliesNotifier,
+                    hideRepliesButton: widget.hideRepliesButton,
+                    onToggleLike: _toggleLike,
+                    onToggleLikeUsers: toggle,
+                    canRetort: canRetort,
+                    onPickRetort: _isRetorting ? null : _pickRetort,
+                    onReply: widget.onReply == null
+                        ? null
+                        : () => widget.onReply!(),
+                    onShowMoreMenu: () => _showMoreMenu(context, theme),
+                    onToggleReplies: _toggleReplies,
+                    onAddBoost: _openBoostInput,
+                    canBoost: _canBoost,
+                    // 弹幕模式下 BoostList 不显示，把"+ Boost"按钮的位置让给 action bar
+                    hasBoosts:
+                        _boosts.isNotEmpty && !(widget.danmakuActive == true),
+                    isPostVotingTopic: widget.isPostVotingTopic,
+                    // 问答话题:操作栏左侧赞成/反对控件(官方首帖也可投,不按楼层区分)。
+                    // 短帖正文左侧已有竖排投票列时不再放胶囊(showVotingControl=false)
+                    leadingSlot:
+                        (widget.isPostVotingTopic && widget.showVotingControl)
+                        ? PostVotingControl(
+                            post: widget.post,
+                            topicId: widget.topicId,
+                            topicClosed: widget.topicClosed,
+                          )
+                        : null,
+                  ),
+                  if (expanded && !isGuest && _like.count > 0)
+                    PostLikeUsers(
+                      key: ValueKey((widget.post.id, _like.count, _like.acted)),
+                      postId: widget.post.id,
+                    ),
+                ],
+              ),
             ),
+          ),
           // 问答话题:评论区(官方语义——问题帖与顶层答案帖下方,
           // 评论代替对答案的追问;含点赞/加载更多/添加评论)
           if (widget.isPostVotingTopic &&
@@ -458,6 +473,59 @@ class _PostFooterSectionState extends ConsumerState<PostFooterSection> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildRetortList(ThemeData theme, bool canRetort, int? tolerance) {
+    final blocked = ref.watch(
+      preferencesProvider.select((p) => p.normalizedBlockedUsernames),
+    );
+    final user = PreloadedDataService().currentUserSync;
+    final ignored = <String>{
+      ...blocked,
+      if (user?['custom_fields']?['hide_ignored_retorts'] == true)
+        ...(user?['ignored_users'] as List? ?? []).whereType<String>().map(
+          BlockedUserFilter.normalizeUsername,
+        ),
+    };
+    return ScriptResults(
+      hook: PluginHook.retortUsersLabel,
+      rows: [
+        for (final r in _retorts)
+          {
+            'emoji': r.emoji,
+            'usernames': [
+              for (final name in r.usernames)
+                if (!BlockedUserFilter.isBlockedUsername(name, ignored)) name,
+            ],
+          },
+      ],
+      builder: (results) => RetortNamesPanel(
+        key: ValueKey(widget.post.id),
+        results: results,
+        pills: [
+          for (final r in _retorts)
+            _buildRetortPill(
+              theme,
+              r,
+              enabled:
+                  canRetort &&
+                  !_isRetorting &&
+                  r.canToggleAt(DateTime.now(), tolerance),
+            ),
+        ],
+        openUser: (anchor, username) {
+          final box = anchor.findRenderObject() as RenderBox;
+          showUserCard(
+            context: anchor,
+            username: username,
+            anchorRect: box.localToGlobal(Offset.zero) & box.size,
+            topicId: widget.topicId,
+            topicTitle: widget.topicTitle,
+            postNumber: widget.post.postNumber,
+          );
+        },
       ),
     );
   }

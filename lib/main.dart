@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'plugins/local_script_store.dart';
 import 'dart:io';
 
 import 'package:chinese_font_library/chinese_font_library.dart';
@@ -267,6 +268,7 @@ Future<void> main() async {
   }
   final results = await Future.wait(futures);
   final prefs = results[0] as SharedPreferences;
+  LocalScriptStore.initialize(prefs);
   ForumActivity.initialize(prefs);
   await AuthIssueNoticeService.instance.initialize(prefs);
 

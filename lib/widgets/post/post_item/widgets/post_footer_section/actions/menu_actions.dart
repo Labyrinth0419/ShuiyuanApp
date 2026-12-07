@@ -69,6 +69,22 @@ extension _PostFooterMenuActions on _PostFooterSectionState {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (!widget.post.isDeleted && !widget.post.hidden)
+                PostScriptMenuItems(
+                  postId: widget.post.id,
+                  topicId: widget.topicId,
+                  postNumber: widget.post.postNumber,
+                  onViewRaw: () {
+                    final postId = widget.post.id;
+                    final postNumber = widget.post.postNumber;
+                    Navigator.pop(ctx);
+                    showPostRawSheet(
+                      context,
+                      postNumber: postNumber,
+                      loadRaw: () => _service.getPostRaw(postId),
+                    );
+                  },
+                ),
               if (widget.onShowPostDetail != null)
                 ListTile(
                   leading: Icon(

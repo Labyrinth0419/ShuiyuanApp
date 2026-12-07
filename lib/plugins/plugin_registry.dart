@@ -37,7 +37,11 @@ class PluginRegistry {
   ]);
 
   /// 接收已由可信宿主实例化的插件，不负责下载或动态执行代码。
-  static void register(SitePlugin plugin, {bool enabled = true}) {
+  static void register(
+    SitePlugin plugin, {
+    bool enabled = true,
+    bool replace = false,
+  }) {
     final manifest = plugin.manifest;
     if (manifest.id != plugin.id ||
         !RegExp(r'^[a-z][a-z0-9_.-]*$').hasMatch(manifest.id) ||
@@ -48,12 +52,17 @@ class PluginRegistry {
     if (manifest.apiVersion != PluginManifest.currentApiVersion) {
       throw ArgumentError('不支持的插件 API 版本：${manifest.apiVersion}');
     }
-    if (_all.any((item) => item.id == plugin.id)) {
+    if (_all.any((item) => item.id == plugin.id) &&
+        !(replace && _installed.containsKey(plugin.id))) {
       throw StateError('插件已注册：${plugin.id}');
     }
     _installed[plugin.id] = plugin;
     _manifests[plugin.id] = manifest;
-    if (!enabled) _disabled.add(plugin.id);
+    if (enabled) {
+      _disabled.remove(plugin.id);
+    } else {
+      _disabled.add(plugin.id);
+    }
     _changes.value++;
   }
 

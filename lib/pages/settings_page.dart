@@ -19,6 +19,7 @@ import 'bottom_nav_settings_page.dart';
 import 'data_management_page.dart';
 import 'network_settings_page/network_settings_page.dart';
 import 'notion_settings_page.dart';
+import 'local_plugins_page.dart';
 import 'preferences_page.dart';
 import 'reading_settings_page.dart';
 import 'shortcut_settings_page.dart';
@@ -387,6 +388,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               iconColor: Colors.deepPurple,
               title: l10n.notion_title,
               onTap: () => _openSettingsPage((_) => const NotionSettingsPage()),
+            ),
+            _buildOptionTile(
+              icon: Icons.extension_outlined,
+              title: '本地插件',
+              onTap: () => _openSettingsPage((_) => const LocalPluginsPage()),
             ),
             // 快捷键（仅桌面端）
             if (PlatformUtils.isDesktop)

@@ -94,11 +94,14 @@ void main() {
     expect(methods, isEmpty);
     await tester.tap(find.byTooltip(':wave:'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilterChip>(find.byType(FilterChip)).selected, true);
+    final pill = find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == 'wave 1',
+    );
+    expect(tester.widget<Semantics>(pill).properties.selected, true);
     expect(find.text('3'), findsOneWidget);
-    await tester.tap(find.byType(FilterChip));
+    await tester.tap(pill);
     await tester.pumpAndSettle();
-    expect(find.byType(FilterChip), findsNothing);
+    expect(pill, findsNothing);
     expect(find.text('3'), findsOneWidget);
     expect(methods, ['PUT /retorts/42.json', 'DELETE /retorts/42.json']);
   });

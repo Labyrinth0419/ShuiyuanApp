@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/s.dart';
 import '../../../../models/topic.dart';
+import '../../../../plugins/plugin_manifest.dart';
+import '../../../../plugins/script_labels.dart';
 import '../../../../services/discourse/discourse_service.dart';
 import '../../../../utils/platform_utils.dart';
 import '../../../common/smart_avatar.dart';
@@ -73,68 +75,75 @@ class _PostLikeUsersState extends State<PostLikeUsers> {
           color: scheme.outlineVariant.withValues(alpha: 0.25),
         ),
       ),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Icon(
-              Icons.favorite_rounded,
-              size: 14,
-              color: Colors.pinkAccent.withValues(alpha: 0.85),
-            ),
-          ),
-          for (final user in _users) _buildUserAvatar(user),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: SizedBox.square(
-                dimension: 14,
-                child: CircularProgressIndicator(strokeWidth: 1.8),
+      child: ScriptLabels(
+        hook: PluginHook.likedUserLabel,
+        rows: [
+          for (final user in _users) {'username': user.username},
+        ],
+        builder: (labels) => Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Icon(
+                Icons.favorite_rounded,
+                size: 14,
+                color: Colors.pinkAccent.withValues(alpha: 0.85),
               ),
-            )
-          else if (_failed || _hasMore)
-            Material(
-              color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: _load,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    _failed ? context.l10n.common_retry : '更多',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w600,
+            ),
+            for (final (i, user) in _users.indexed)
+              _buildUserAvatar(user, labels.elementAtOrNull(i) ?? ''),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: SizedBox.square(
+                  dimension: 14,
+                  child: CircularProgressIndicator(strokeWidth: 1.8),
+                ),
+              )
+            else if (_failed || _hasMore)
+              Material(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _load,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      _failed ? context.l10n.common_retry : '更多',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
+              )
+            else if (_users.isEmpty)
+              Text(
+                '暂无点赞人',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
-            )
-          else if (_users.isEmpty)
-            Text(
-              '暂无点赞人',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildUserAvatar(ReactionUser user) {
+  Widget _buildUserAvatar(ReactionUser user, String label) {
     return Builder(
       builder: (avatarContext) {
         Widget item = Material(
           color: Colors.transparent,
-          shape: const CircleBorder(),
+          shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
@@ -149,12 +158,28 @@ class _PostLikeUsersState extends State<PostLikeUsers> {
             },
             child: Padding(
               padding: const EdgeInsets.all(2),
-              child: SmartAvatar(
-                radius: 12,
-                imageUrl: user.avatarTemplate.isEmpty
-                    ? null
-                    : user.getAvatarUrl(size: 48),
-                fallbackText: user.username,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SmartAvatar(
+                    radius: 12,
+                    imageUrl: user.avatarTemplate.isEmpty
+                        ? null
+                        : user.getAvatarUrl(size: 48),
+                    fallbackText: user.username,
+                  ),
+                  if (label.isNotEmpty)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

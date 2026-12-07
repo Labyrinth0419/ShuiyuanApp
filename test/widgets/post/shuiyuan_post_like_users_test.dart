@@ -18,7 +18,7 @@ class _SignedIn extends CurrentUserNotifier {
 
 void main() {
   for (final own in [true, false]) {
-    testWidgets(own ? '自己的灰心不可点，但计数能查看点赞人' : '点赞后变为实心；查看和收起名单不撤赞', (
+    testWidgets(own ? '自己的灰心和计数只查看或收起名单，不会给自己点赞' : '点赞后变为实心；查看和收起名单不撤赞', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -86,14 +86,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       if (own) {
-        expect(
-          tester
-              .widget<IconButton>(
-                find.widgetWithIcon(IconButton, Icons.favorite_rounded),
-              )
-              .onPressed,
-          isNull,
-        );
+        expect(calls, isEmpty);
+        await tester.tap(find.byIcon(Icons.favorite_rounded));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('reader'), findsOneWidget);
       } else {
         await tester.tap(find.byIcon(Icons.favorite_border_rounded));
         await tester.pumpAndSettle();
@@ -102,11 +98,13 @@ void main() {
           Colors.pinkAccent,
         );
       }
-      expect(calls.map((r) => r.method), own ? [] : ['POST']);
       final count = find.text(own ? '1' : '2');
-      await tester.tap(count);
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('reader'), findsOneWidget);
+      if (!own) {
+        expect(calls.map((r) => r.method), ['POST']);
+        await tester.tap(count);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('reader'), findsOneWidget);
+      }
       expect(calls.last.path, '/post_action_users.json');
       expect(calls.last.queryParameters, {
         'id': 42,
