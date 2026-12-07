@@ -90,7 +90,7 @@ mixin _TopicsMixin on _DiscourseServiceBase {
       }
     } else if (tags != null && tags.isNotEmpty) {
       // 纯标签筛选：单标签用路径，多标签用第一个标签路径 + 其余标签查询参数
-      path = '/tag/${tags.first}/l/$filter.json';
+      path = '/tag/${Uri.encodeComponent(tags.first)}/l/$filter.json';
       if (tags.length > 1) {
         queryParams['tags[]'] = tags.skip(1).toList();
         queryParams['match_all_tags'] = 'true';

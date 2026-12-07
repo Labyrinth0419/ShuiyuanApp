@@ -8,7 +8,7 @@ import '../providers/category_provider.dart';
 import '../utils/discourse_url_parser.dart';
 import '../utils/font_awesome_helper.dart';
 import '../utils/tag_icon_list.dart';
-import '../widgets/layout/home_workspace_scope.dart';
+import 'link_launcher.dart';
 
 /// hashtag 药丸(`#分类`/`#标签`)的宿主接入 —— 子包只管画药丸,
 /// 图标解析与点击导航都在这里组装(注入点契约见子包 hashtag_icons.dart)。
@@ -49,36 +49,24 @@ IconData? _resolveIcon(BuildContext context, String? iconName, String href) {
   return null;
 }
 
-/// 点击:首页平行视界内,分类/标签药丸直接替换左栏列表(与正文里
-/// 普通分类/标签链接同一行为,launchContentLink 同款判定);不在
-/// 平行视界(话题详情页等)返回 false,退回 linkHandler 走既有链路
-/// (那里同样会处理 /c/ 与 /tag/,还带 WebView 等兜底)。
+/// 通常走正文的 linkHandler（含点击统计）；仅在 URL 不能还原真名时使用 cooked 元数据。
 bool _handleTap(BuildContext context, String href, String? ref, String label) {
-  final workspace = HomeWorkspaceScope.maybeOf(context);
-  if (workspace == null) return false;
-
-  final category = _categoryFromHref(context, href);
-  if (category != null) {
-    workspace.onShowCategory(category);
-    return true;
-  }
-
-  // 标签真名优先取 ref(服务端写下的引用串;中文标签的 URL 段是
-  // `<id>-tag` slug,推不回真名),其次 URL,最后药丸文字。
-  var tag = ref ?? DiscourseUrlParser.parseTag(href) ?? label;
-  if (tag.endsWith('::tag')) {
-    tag = tag.substring(0, tag.length - '::tag'.length);
-  }
-  if (tag.isNotEmpty && !href.contains('/c/')) {
-    workspace.onShowTag(tag);
-    return true;
-  }
-  return false;
+  final fromPath = DiscourseUrlParser.parseTag(href);
+  if (fromPath == null) return false;
+  final name = DiscourseUrlParser.parseTag(href, ref: ref, label: label);
+  if (name == null || name == fromPath) return false;
+  openForumTag(context, name);
+  return true;
 }
 
 Category? _categoryFromHref(BuildContext context, String href) {
   final info = DiscourseUrlParser.parseCategory(href);
-  return info == null ? null : _categoryById(context, info.categoryId);
+  if (info == null) return null;
+  final map = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(categoryMapProvider).value;
+  return map == null ? null : info.resolve(map);
 }
 
 Category? _categoryById(BuildContext context, int id) {

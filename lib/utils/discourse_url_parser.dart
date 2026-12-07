@@ -1,3 +1,6 @@
+import '../config/site_config.dart';
+import '../models/category.dart';
+
 /// 话题链接解析结果
 class TopicLinkInfo {
   final int topicId;
@@ -16,9 +19,23 @@ class UserLinkInfo {
 
 /// 分类链接解析结果。
 class CategoryLinkInfo {
-  const CategoryLinkInfo({required this.categoryId});
+  const CategoryLinkInfo(this.categoryId, this.slugs);
 
-  final int categoryId;
+  final int? categoryId;
+  final List<String> slugs;
+
+  Category? resolve(Map<int, Category> categories) {
+    if (categoryId != null) return categories[categoryId];
+    final matches = categories.values.where((category) {
+      Category? current = category;
+      for (final slug in slugs.reversed) {
+        if (current == null || current.slug != slug) return false;
+        current = categories[current.parentCategoryId];
+      }
+      return true;
+    });
+    return matches.singleOrNull;
+  }
 }
 
 /// 聊天链接解析结果(/chat/c/:slug/:channelId[/t/:threadId][/:messageId])
@@ -55,12 +72,28 @@ class DiscourseUrlParser {
   /// 用户链接格式：/u/username
   static final _userRegex = RegExp(r'/u/([^/?#]+)', caseSensitive: false);
 
-  static final _categoryRegex = RegExp(
-    r'/c/(?:[^/?#]+/)?(\d+)(?:[/?#]|$)',
-    caseSensitive: false,
-  );
-
-  static final _tagRegex = RegExp(r'/tag/([^/?#]+)', caseSensitive: false);
+  // 只解析本站路径，不在聊天地址、外站或查询字符串里搜索 /c/、/tag/。
+  static List<String> _forumPath(String url) {
+    final uri = Uri.tryParse(url.startsWith('//') ? 'https:$url' : url);
+    if (uri == null ||
+        (uri.hasScheme ? !SiteConfig.isForumUri(uri) : !url.startsWith('/'))) {
+      return const [];
+    }
+    try {
+      final parts = uri.pathSegments.toList();
+      if (parts.isNotEmpty && parts.last.isEmpty) parts.removeLast();
+      if (parts.any(
+            (part) => part.isEmpty || part.contains('/') || part.contains('\\'),
+          ) ||
+          (parts.isNotEmpty &&
+              (parts.last.endsWith('.json') || parts.last.endsWith('.rss')))) {
+        return const [];
+      }
+      return parts;
+    } on FormatException {
+      return const [];
+    }
+  }
 
   /// 聊天链接:官方 chat_message.url 口径
   /// - `/chat/c/:slug/:channelId/t/:threadId/:messageId?`(thread 内消息)
@@ -124,15 +157,36 @@ class DiscourseUrlParser {
   }
 
   static CategoryLinkInfo? parseCategory(String url) {
-    final match = _categoryRegex.firstMatch(url);
-    final id = int.tryParse(match?.group(1) ?? '');
-    return id == null ? null : CategoryLinkInfo(categoryId: id);
+    final parts = _forumPath(url);
+    if (parts.length < 2 || parts.first != 'c' || parts.skip(1).contains('l')) {
+      return null;
+    }
+    final id = int.tryParse(parts.last);
+    return CategoryLinkInfo(
+      id,
+      parts.sublist(1, id == null ? parts.length : parts.length - 1),
+    );
   }
 
-  static String? parseTag(String url) {
-    final match = _tagRegex.firstMatch(url);
-    final encoded = match?.group(1);
-    return encoded == null ? null : Uri.decodeComponent(encoded);
+  static String? parseTag(String url, {String? ref, String? label}) {
+    final parts = _forumPath(url);
+    if (parts.length < 2 ||
+        parts.length > 3 ||
+        !const {'tag', 'tags'}.contains(parts.first)) {
+      return null;
+    }
+    if (parts.length == 3 && int.tryParse(parts.last) == null) return null;
+    if (parts.first == 'tags' &&
+        const {'c', 'intersection', 'groups'}.contains(parts[1])) {
+      return null;
+    }
+    // 非拉丁标签的 canonical slug 可能是「123-tag」，而 data-ref / 药丸文字保留了原名。
+    final name = (ref?.replaceFirst(RegExp(r'::tag$'), '') ?? '').trim();
+    if (name.isNotEmpty) return name;
+    if (label != null && label.trim().isNotEmpty) return label.trim();
+    return parts.length == 3 && RegExp(r'^\d+-tag$').hasMatch(parts[1])
+        ? parts.last
+        : parts[1];
   }
 
   /// 解析聊天链接,返回 [ChatLinkInfo] 或 null(thread 形态优先匹配,

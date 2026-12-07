@@ -11,6 +11,9 @@ import '../constants.dart';
 import '../plugins/plugin_context.dart';
 import '../plugins/plugin_registry.dart';
 import '../pages/chat/channel/chat_channel_page.dart';
+import '../pages/category_topics_page.dart';
+import '../pages/tag_topics_page.dart';
+import '../models/category.dart';
 import '../pages/image_viewer_page.dart';
 import '../pages/webview_page.dart';
 import '../providers/preferences_provider.dart';
@@ -116,6 +119,18 @@ Future<void> launchExternalLink(BuildContext context, String url) async {
   }
 }
 
+/// 与话题标题下的标签一致：双栏替换列表，单栏保留返回栈。
+void openForumTag(BuildContext context, String tag) {
+  final workspace = HomeWorkspaceScope.maybeOf(context);
+  if (workspace != null) {
+    workspace.onShowTag(tag);
+  } else {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TagTopicsPage(tagName: tag),
+    ));
+  }
+}
+
 /// 打开内容中的链接（统一入口）
 ///
 /// 处理所有类型的链接：
@@ -147,7 +162,9 @@ Future<void> launchContentLink(
   url = target;
   final targetUri = Uri.tryParse(url);
   if (targetUri == null ||
-      const {'javascript', 'file', 'data'}.contains(targetUri.scheme)) return;
+      const {'javascript', 'file', 'data'}.contains(targetUri.scheme)) {
+    return;
+  }
 
   // 1. 识别用户链接 /u/username
   final userInfo = DiscourseUrlParser.parseUser(url);
@@ -156,29 +173,41 @@ Future<void> launchContentLink(
     return;
   }
 
-  // 首页平行视界中的站点首页、分类和标签链接直接替换左栏，不再打开
-  // WebView。正文链接与话题头部 Badge 使用同一套行为。
   final workspace = HomeWorkspaceScope.maybeOf(context);
-  if (workspace != null && isInternalUrlString(url)) {
-    if (DiscourseUrlParser.isHomepage(url)) {
+  if (isInternalUrlString(url)) {
+    if (workspace != null && DiscourseUrlParser.isHomepage(url)) {
       workspace.onShowFeed();
       return;
     }
-    final categoryInfo = DiscourseUrlParser.parseCategory(url);
-    if (categoryInfo != null) {
+    final tag = DiscourseUrlParser.parseTag(url);
+    if (tag != null) {
+      openForumTag(context, tag);
+      return;
+    }
+    final info = DiscourseUrlParser.parseCategory(url);
+    if (info != null) {
       final container = ProviderScope.containerOf(context, listen: false);
-      final category = container
-          .read(categoryMapProvider)
-          .value?[categoryInfo.categoryId];
+      Map<int, Category>? categories = container.read(categoryMapProvider).value;
+      if (categories == null) {
+        try {
+          final list = await container.read(categoriesProvider.future);
+          categories = {for (final c in list) c.id: c};
+        } catch (_) {
+          // 无法取得可见分区时，仍允许官网处理原始链接。
+        }
+        if (!context.mounted) return;
+      }
+      final category = info.resolve(categories ?? const {});
       if (category != null) {
-        workspace.onShowCategory(category);
+        if (workspace != null) {
+          workspace.onShowCategory(category);
+        } else {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => CategoryTopicsPage(category: category),
+          ));
+        }
         return;
       }
-    }
-    final tag = DiscourseUrlParser.parseTag(url);
-    if (tag != null && tag.isNotEmpty) {
-      workspace.onShowTag(tag);
-      return;
     }
   }
 
