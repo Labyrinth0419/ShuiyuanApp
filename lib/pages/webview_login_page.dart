@@ -45,6 +45,12 @@ class WebViewLoginPage extends ConsumerStatefulWidget {
 
 class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
 
+  // jAccount 对带应用包名的 Android WebView 隐藏交我办入口；仅登录页沿用课表的 iPhone UA。
+  static const _androidLoginUserAgent =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) '
+      'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0.3 '
+      'Mobile/15E148 Safari/604.1 Edg/89.0.4389.72';
+
   final _service = DiscourseService();
   final _cookieJar = CookieJarService();
 
@@ -88,6 +94,11 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
   Widget build(BuildContext context) {
     final windowsWebViewEnvironment =
         WindowsWebViewEnvironmentService.instance.environment;
+    final loginSettings = WebViewSettings.visible
+      ..useShouldOverrideUrlLoading = true;
+    if (Platform.isAndroid) {
+      loginSettings.userAgent = _androidLoginUserAgent;
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -140,8 +151,7 @@ class _WebViewLoginPageState extends ConsumerState<WebViewLoginPage> {
                   child: WebViewSettings.wrapWithScrollFix(
                     InAppWebView(
                       webViewEnvironment: windowsWebViewEnvironment,
-                      initialSettings: WebViewSettings.visible
-                        ..useShouldOverrideUrlLoading = true,
+                      initialSettings: loginSettings,
                       shouldOverrideUrlLoading: _handleAuthNavigation,
                       initialUserScripts: UnmodifiableListView([
                         ...WebViewSettings.compatPolyfillScripts,
