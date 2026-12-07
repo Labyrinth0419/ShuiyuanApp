@@ -4,13 +4,13 @@ import 'package:app_icons/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
-import '../constants.dart';
+import '../services/forum_preferences_api.dart';
 import '../providers/discourse_providers.dart';
 import '../providers/selected_topic_provider.dart';
 import '../providers/shortcut_provider.dart';
 import '../widgets/desktop_refresh_indicator.dart';
 import '../services/discourse_cache_manager.dart';
-import 'webview_page.dart';
+import 'forum_preferences_page.dart';
 import 'login_page.dart';
 import '../widgets/auth/qr_login_sheet.dart';
 import 'browsing_history_page.dart';
@@ -275,34 +275,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> _openProfileEdit() async {
-    final username = ref.read(currentUserProvider).value?.username;
-    if (username != null && username.isNotEmpty) {
-      await WebViewPage.open(
-        context, 
-        '${AppConstants.baseUrl}/u/$username/preferences/account',
-        title: context.l10n.profile_editProfile,
-        injectCss: '''
-          .new-user-content-wrapper {
-            position: fixed !important;
-            top: 0 !important;
-            left: 0 !important;
-            width: 100% !important;
-            height: 100% !important;
-            z-index: 100 !important;
-            background: var(--d-content-background, var(--secondary)) !important;
-            overflow-y: auto !important;
-            padding: 20px !important;
-            box-sizing: border-box !important;
-          }
-          .d-header {
-            display: none !important;
-          }
-        ''',
-      );
+    final user = ref.read(currentUserProvider).value;
+    if (user != null) {
+      final api = ForumPreferencesApi(user.id, user.username, ref.read(discourseServiceProvider));
+      await Navigator.of(context).push<void>(MaterialPageRoute(
+        builder: (_) => ForumPreferencesPage(api: api),
+      ));
       
       // 返回后静默刷新数据
       if (mounted) {
-        ref.read(currentUserProvider.notifier).refreshSilently().ignore();
+        ref.read(currentUserProvider.notifier).refreshSilently(force: true).ignore();
         ref.read(userSummaryProvider.notifier).refresh();
       }
     }
