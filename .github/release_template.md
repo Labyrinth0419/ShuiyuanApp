@@ -1,55 +1,14 @@
-<div align=center>
 
-[![Release Downloads](https://img.shields.io/github/downloads/lingyan000/fluxdo/vVERSION/total?style=flat-square&logo=github)](https://img.shields.io/github/downloads/lingyan000/fluxdo/vVERSION/)
+### 下载与安装
 
-</div>
+请从[本版本附件](https://github.com/Labyrinth0419/ShuiyuanApp/releases/tag/vVERSION)选择适合设备的 `shuiyuanapp-*` 文件：
 
-**Download based on your device:**
+| 平台 | 产物 |
+| --- | --- |
+| Android | APK。多数手机选择 `arm64-v8a`；另提供 `armeabi-v7a`、`x86_64`。 |
+| Windows x64 | 安装程序或便携 ZIP。 |
+| macOS | Apple Silicon 选择 `arm64`；Intel 选择 `x86_64`。 |
+| iOS | 未签名 IPA，需自行签名安装。 |
+| Linux x86_64 | Flatpak。 |
 
-<div align=left>
-<table>
-    <thead align=left>
-        <tr>
-            <th>OS</th>
-            <th>Download</th>
-        </tr>
-    </thead>
-    <tbody align=left>
-        <tr>
-        <td>Android</td>
-            <td>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-168039.svg?logo=android"></a><br>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-armeabi-v7a.apk"><img src="https://img.shields.io/badge/APK-ARMv7-45bf55.svg?logo=android"></a><br>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-96ed89.svg?logo=android"></a>
-            </td>
-        </tr>
-        <tr>
-        <td>iOS</td>
-            <td>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-unsigned.ipa"><img src="https://img.shields.io/badge/IPA-Unsigned-0c6bff.svg?logo=apple"></a>
-            </td>
-        </tr>
-        <tr>
-        <td>macOS</td>
-            <td>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-macos-arm64.dmg"><img src="https://img.shields.io/badge/DMG-Apple_Silicon-333333.svg?logo=apple"></a><br>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-macos-x86_64.dmg"><img src="https://img.shields.io/badge/DMG-Intel-666666.svg?logo=apple"></a>
-            </td>
-        </tr>
-        <tr>
-        <td>Windows</td>
-            <td>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-windows-x86_64-setup.exe"><img src="https://img.shields.io/badge/Setup-x64-0078D4.svg?logo=windows"></a><br>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-windows-x86_64.zip"><img src="https://img.shields.io/badge/ZIP-x64-2d7d9a.svg?logo=windows"></a>
-            </td>
-        </tr>
-        <tr>
-        <td>Linux</td>
-            <td>
-                <a href="https://github.com/lingyan000/fluxdo/releases/download/vVERSION/fluxdo-linux-x86_64.flatpak"><img src="https://img.shields.io/badge/Flatpak-x64-1793D1.svg?logo=linux"></a>
-            </td>
-        </tr>
-    </tbody>
-</table>
-
-</div>
+附件提供 SHA-256 校验文件。[反馈问题](https://github.com/Labyrinth0419/ShuiyuanApp/issues) · [致谢 FluxDO](https://github.com/Lingyan000/fluxdo)

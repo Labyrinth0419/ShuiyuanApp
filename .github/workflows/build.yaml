@@ -82,7 +82,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.0'
+          flutter-version: ${{ env.FLUTTER_LINUX_VERSION }}
           cache: true
 
       - name: Setup Rust
@@ -120,9 +120,15 @@ jobs:
 
       - name: Setup Android Signing
         if: startsWith(matrix.platform, 'android')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
-          echo "${{ secrets.ANDROID_KEY_PROPERTIES }}" > android/key.properties
+          set -eu
+          : "${KEYSTORE_BASE64:?缺少 Android 发布证书}" "${KEY_PROPERTIES:?缺少 Android 签名配置}"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
 
       - name: Configure Git for CocoaPods
         if: matrix.platform == 'ios' || matrix.platform == 'macos'
@@ -130,6 +136,8 @@ jobs:
 
       - name: Build Android
         if: startsWith(matrix.platform, 'android')
+        env:
+          SHUIYUAN_REQUIRE_RELEASE_SIGNING: 'true'
         run: |
           dart tool/flutterw.dart build apk --release --target-platform ${{ matrix.flutter-target }} --split-debug-info=build/symbols
           mkdir -p dist
@@ -223,7 +231,7 @@ jobs:
         run: |
           cat > dmg-config.json << 'DMGEOF'
           {
-            "title": "Fluxdo",
+            "title": "ShuiyuanApp",
             "contents": [
               { "x": 448, "y": 344, "type": "link", "path": "/Applications" },
               { "x": 192, "y": 344, "type": "file", "path": "build/macos/Build/Products/Release/shuiyuanapp.app" }
@@ -305,37 +313,12 @@ jobs:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
       options: --privileged
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Read WPE layer version
-        id: layer
-        run: |
-          version="$(tr -d '\r\n' < flatpak/wpe-layer.version)"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-
-      - name: Try downloading prebuilt WPE layer
-        id: fetch
-        run: |
-          mkdir -p dist
-          asset="shuiyuanapp-flatpak-wpe-layer-gnome48-x86_64.tar.zst"
-          base_url="https://github.com/${{ github.repository }}/releases/download/flatpak-wpe-layer-${{ steps.layer.outputs.version }}"
-          if curl -fsIL "${base_url}/${asset}" > /dev/null; then
-            curl -fL "${base_url}/${asset}" -o "dist/${asset}"
-            curl -fL "${base_url}/${asset}.sha256" -o "dist/${asset}.sha256"
-            (
-              cd dist
-              sha256sum -c "${asset}.sha256"
-            )
-            echo "hit=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "hit=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build WPE layer on cache miss
-        if: steps.fetch.outputs.hit != 'true'
+      - name: Build WPE layer
         run: |
           flatpak --system remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           xvfb-run --auto-servernum flatpak-builder \
@@ -352,24 +335,6 @@ jobs:
           bash scripts/ci/flatpak/package_wpe_layer.sh \
             flatpak_wpe_layer \
             dist/shuiyuanapp-flatpak-wpe-layer-gnome48-x86_64.tar.zst
-
-      - name: Publish WPE layer release on cache miss
-        if: steps.fetch.outputs.hit != 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: flatpak-wpe-layer-${{ steps.layer.outputs.version }}
-          name: Flatpak WPE Layer ${{ steps.layer.outputs.version }}
-          body: |
-            Prebuilt Flatpak WPE dependency layer for Fluxdo.
-          prerelease: true
-          make_latest: false
-          files: |
-            dist/shuiyuanapp-flatpak-wpe-layer-gnome48-x86_64.tar.zst
-            dist/shuiyuanapp-flatpak-wpe-layer-gnome48-x86_64.tar.zst.sha256
-          fail_on_unmatched_files: true
-          overwrite_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload WPE layer workflow artifact
         uses: actions/upload-artifact@v4
@@ -440,7 +405,7 @@ jobs:
       - build
       - flatpak_package
     runs-on: ubuntu-latest
-    if: ${{ !contains(github.ref, '-') }}
+    if: ${{ !contains(github.ref, '-') && github.ref_name != 'v0.1.0' }}
     permissions:
       contents: write
     steps:
@@ -511,15 +476,8 @@ jobs:
       - build
       - flatpak_package
     runs-on: ubuntu-latest
-    permissions: write-all
-    services:
-      telegram-bot-api:
-        image: aiogram/telegram-bot-api:latest
-        env:
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-        ports:
-          - 8081:8081
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -565,7 +523,9 @@ jobs:
             PREV=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
             EXTRA=()
           fi
-          if [ -n "$PREV" ]; then RANGE="${PREV}..${TAG}"; else RANGE="$TAG"; fi
+          # 首发只列水源迁移后的提交，不把 FluxDO 全部历史当作水源更新。
+          if [ -z "$PREV" ]; then PREV=e1bd839ef87825347c062fb588751a1a62e02372; fi
+          RANGE="${PREV}..${TAG}"
           echo "::notice::release notes 范围 = ${RANGE}"
           # GH Release body + TG 文本源（带 markdown 链接、分组、PR、贡献者）
           git cliff "$RANGE" "${EXTRA[@]}" --strip header --output release_notes.md
@@ -590,7 +550,7 @@ jobs:
             [[ "$curr" == "$preTag" ]] && break
 
             prev="${tags[i+1]}"
-            range="${prev:+$prev..}$curr"
+            range="${prev:-e1bd839ef87825347c062fb588751a1a62e02372}..$curr"
 
             git log --no-merges --pretty=format:"- %s" "$range" | \
               grep -v 'Update changelog' | \
@@ -623,6 +583,7 @@ jobs:
         if: env.IS_STABLE == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          name: ShuiyuanApp ${{ github.ref_name }}
           files: ./dist/*
           body_path: release_notes.md
           draft: false
@@ -707,38 +668,4 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./gh-pages-deploy
-          keep_files: false
-
-      # TG 通知放在 job 最后：beta 没有 GitHub Release，TG 是唯一发布渠道，
-      # 失败必须让 CI 红（不能 continue-on-error 吞掉）。放最后保证 TG 失败
-      # 不挡 stable 的 Release/AltStore/Pages，且重跑时前面步骤均幂等不会重复发布。
-      # 脚本内部失败会回收已发出的消息，重跑不产生重复。
-      - name: Wait for telegram-bot-api
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        if: env.TELEGRAM_BOT_TOKEN
-        run: |
-          for i in {1..20}; do
-            if curl -sf "http://localhost:8081/bot${TELEGRAM_BOT_TOKEN}/getMe" > /dev/null; then
-              echo "telegram-bot-api is ready"
-              exit 0
-            fi
-            echo "waiting for telegram-bot-api..."
-            sleep 2
-          done
-          echo "telegram-bot-api not ready"
-          exit 1
-
-      - name: Send Telegram notification
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          VERSION: ${{ steps.version.outputs.VERSION }}
-          IS_PRERELEASE: ${{ contains(github.ref, '-') }}
-          TELEGRAM_API_BASE: http://localhost:8081
-          RELEASE_NOTES_FILE: release_notes_tg.md
-        if: env.TELEGRAM_BOT_TOKEN
-        run: |
-          python -m pip install --upgrade pip
-          pip install requests
-          python release_telegram.py
+          keep_files: true

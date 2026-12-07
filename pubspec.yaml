@@ -1,7 +1,7 @@
 name: shuiyuanapp
 description: "水源社区的非官方 Flutter 客户端。"
 publish_to: 'none'
-version: 0.2.28+2026090421
+version: 0.1.0+2026120716
 
 environment:
   sdk: ^3.10.4

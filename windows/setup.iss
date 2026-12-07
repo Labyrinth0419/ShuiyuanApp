@@ -1,10 +1,10 @@
-#define MyAppName "FluxDO"
-#define MyAppExeName "fluxdo.exe"
-#define MyAppPublisher "FluxDO"
-#define MyAppURL "https://github.com/lingyan000/fluxdo"
+#define MyAppName "ShuiyuanApp"
+#define MyAppExeName "shuiyuanapp.exe"
+#define MyAppPublisher "ShuiyuanApp"
+#define MyAppURL "https://github.com/Labyrinth0419/ShuiyuanApp"
 
 [Setup]
-AppId={{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
+AppId=com.github.labyrinth0419.shuiyuanapp
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
@@ -15,7 +15,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=fluxdo-windows-x86_64-setup
+OutputBaseFilename=shuiyuanapp-windows-x86_64-setup
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern

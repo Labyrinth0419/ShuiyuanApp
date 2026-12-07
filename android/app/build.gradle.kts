@@ -42,6 +42,9 @@ val hasReleaseSigning =
     releaseKeyPassword != null &&
     releaseStorePassword != null &&
     releaseStoreFile?.exists() == true
+if (System.getenv("SHUIYUAN_REQUIRE_RELEASE_SIGNING") == "true") {
+    check(hasReleaseSigning) { "正式发布必须配置有效的 Android 签名，不允许退回 debug 签名" }
+}
 val releaseBuildSigningName = if (hasReleaseSigning) "release" else "debug"
 
 println(
