@@ -3,6 +3,7 @@ abstract final class SiteConfig {
   static const String baseUrl = 'https://shuiyuan.sjtu.edu.cn';
   static const String host = 'shuiyuan.sjtu.edu.cn';
   static const String appName = '水源社区';
+  static const String repositoryUrl = 'https://github.com/Labyrinth0419/ShuiyuanApp';
   static const String appScheme = 'shuiyuanapp';
   static const String loginUrl = '$baseUrl/auth/jaccount';
   static const String mediaHost = 'shuiyuan.s3.jcloud.sjtu.edu.cn';

@@ -4,6 +4,7 @@ import 'package:jovial_svg/jovial_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config/site_config.dart';
 import '../services/app_logger.dart';
 import '../services/toast_service.dart';
 import '../services/update_checker_helper.dart';
@@ -322,9 +323,9 @@ class _AboutPageState extends State<AboutPage> {
                   context,
                   icon: Symbols.code_rounded,
                   title: context.l10n.about_sourceCode,
-                  subtitle: 'GitHub',
+                  subtitle: 'Labyrinth0419/ShuiyuanApp',
                   onTap: () => launchUrl(
-                    Uri.parse('https://github.com/Lingyan000/fluxdo'),
+                    Uri.parse(SiteConfig.repositoryUrl),
                     mode: LaunchMode.externalApplication,
                   ),
                 ),
@@ -354,7 +355,7 @@ class _AboutPageState extends State<AboutPage> {
                   icon: Symbols.bug_report_rounded,
                   title: context.l10n.about_feedback,
                   onTap: () => launchUrl(
-                    Uri.parse('https://github.com/Lingyan000/fluxdo/issues'),
+                    Uri.parse('${SiteConfig.repositoryUrl}/issues'),
                     mode: LaunchMode.externalApplication,
                   ),
                 ),
@@ -362,6 +363,25 @@ class _AboutPageState extends State<AboutPage> {
             ),
           ),
 
+          const SizedBox(height: 24),
+          _buildSectionTitle(context, '致谢'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedCardGroup(
+              children: [
+                _buildListTile(
+                  context,
+                  icon: Icons.favorite_border,
+                  title: 'FluxDO',
+                  subtitle: '水源客户端基于 FluxDO 改造，感谢原作者和贡献者。',
+                  onTap: () => launchUrl(
+                    Uri.parse('https://github.com/Lingyan000/fluxdo'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 40),
           Center(
             child: Text(

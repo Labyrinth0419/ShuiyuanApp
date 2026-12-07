@@ -42,10 +42,10 @@ flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
 python tool/generate_shuiyuan_icons.py
 ```
 
-本分支默认禁用上游自动更新，避免把应用更新回 Linux.do 客户端。建立本分支的发布仓库后，可在构建时指定：
+正式版本见 [ShuiyuanApp Releases](https://github.com/Labyrinth0419/ShuiyuanApp/releases)，问题反馈请到[本仓库的 Issues](https://github.com/Labyrinth0419/ShuiyuanApp/issues)。本地构建默认不检查更新；如需启用，请指定本项目而非上游仓库：
 
 ```powershell
-flutter build windows --dart-define=SHUIYUAN_UPDATE_REPOSITORY=owner/repository
+flutter build windows --dart-define=SHUIYUAN_UPDATE_REPOSITORY=Labyrinth0419/ShuiyuanApp
 ```
 
 Android 普通深链使用水源域名；客户端无法自行建立服务端的 App Links / Universal Links 信任关系。安装、签名和实际 SSO 交互仍需在目标设备上验证。
