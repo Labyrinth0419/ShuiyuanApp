@@ -7,8 +7,8 @@ on:
 
 env:
   IS_STABLE: ${{ !contains(github.ref, '-') }}
-  FLUTTER_LINUX_VERSION: '3.44.8'
-  ANDROID_NDK_VERSION: '27.3.13750724'
+  FLUTTER_VERSION: '3.44.8'
+  ANDROID_NDK_VERSION: '28.2.13676358'
 
 jobs:
   build:
@@ -34,16 +34,6 @@ jobs:
             arch: x86_64
             rust-target: x86_64-linux-android
             flutter-target: android-x64
-          - platform: ios
-            os: macos-latest
-          - platform: macos
-            os: macos-latest
-            arch: arm64
-            excluded-arch: x86_64
-          - platform: macos
-            os: macos-latest
-            arch: x86_64
-            excluded-arch: arm64
           - platform: windows
             os: windows-2022
             arch: x86_64
@@ -82,20 +72,11 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_LINUX_VERSION }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Setup Rust
-        if: startsWith(matrix.platform, 'android') || matrix.platform == 'macos' || matrix.platform == 'ios' || matrix.platform == 'windows'
         uses: dtolnay/rust-toolchain@stable
-
-      - name: Setup iOS Rust targets
-        if: matrix.platform == 'ios'
-        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
-
-      - name: Setup macOS Rust targets
-        if: matrix.platform == 'macos'
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - name: Setup Android build environment
         if: startsWith(matrix.platform, 'android')
@@ -130,10 +111,6 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
           printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
 
-      - name: Configure Git for CocoaPods
-        if: matrix.platform == 'ios' || matrix.platform == 'macos'
-        run: git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
-
       - name: Build Android
         if: startsWith(matrix.platform, 'android')
         env:
@@ -151,97 +128,6 @@ jobs:
           path: build/symbols
           retention-days: 90
           if-no-files-found: error
-
-      - name: Build iOS
-        if: matrix.platform == 'ios'
-        run: |
-          dart tool/flutterw.dart build ios --release --no-codesign
-          mkdir -p dist
-          cd build/ios/iphoneos
-          mkdir Payload
-          cp -r Runner.app Payload/
-          zip -r shuiyuanapp-unsigned.ipa Payload
-          mv shuiyuanapp-unsigned.ipa ../../../dist/
-
-      - name: Install macOS dependencies
-        if: matrix.platform == 'macos'
-        run: npm install -g appdmg
-
-      # 自签代码签名:与本地开发共用同一张证书,保证升级版本后钥匙串
-      # (flutter_secure_storage)ACL 按证书持续授信,不重复弹窗。
-      # secrets 缺失时(如 fork)整步跳过,回退 AppInfo.xcconfig 默认 adhoc 签名。
-      - name: Setup macOS code signing
-        if: matrix.platform == 'macos'
-        env:
-          P12_BASE64: ${{ secrets.MACOS_CODESIGN_P12_BASE64 }}
-          P12_PASSWORD: ${{ secrets.MACOS_CODESIGN_P12_PASSWORD }}
-        run: |
-          if [ -z "$P12_BASE64" ]; then
-            echo "MACOS_CODESIGN_P12_BASE64 未配置,回退 adhoc 签名"
-            exit 0
-          fi
-          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
-          KEYCHAIN_PASSWORD=$(openssl rand -base64 24)
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain
-          security default-keychain -s "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          echo "$P12_BASE64" | base64 -d > "$RUNNER_TEMP/codesign.p12"
-          security import "$RUNNER_TEMP/codesign.p12" -k "$KEYCHAIN_PATH" \
-            -P "$P12_PASSWORD" -T /usr/bin/codesign
-          # 允许 codesign 免交互使用私钥(CI 无 GUI,不设置会卡死在授权弹窗)
-          security set-key-partition-list -S apple-tool:,apple:,codesign: \
-            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" > /dev/null
-          # 自签证书需要显式授信 codeSign 策略,identity 才会被视为有效
-          openssl pkcs12 -in "$RUNNER_TEMP/codesign.p12" -passin "pass:$P12_PASSWORD" \
-            -nokeys -legacy -clcerts | openssl x509 -out "$RUNNER_TEMP/codesign.cer" -outform DER
-          sudo security add-trusted-cert -d -p codeSign -r trustRoot \
-            -k /Library/Keychains/System.keychain "$RUNNER_TEMP/codesign.cer"
-          rm -f "$RUNNER_TEMP/codesign.p12"
-          security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -q "FluxDO Code Signing"
-          # 通过 Local.xcconfig 覆盖签名身份(与本地开发同一机制)
-          printf '%s\n' \
-            'FLUXDO_APPLE_CODE_SIGN_IDENTITY_MACOSX = FluxDO Code Signing' \
-            'FLUXDO_APPLE_CODE_SIGN_STYLE = Manual' \
-            'FLUXDO_APPLE_CODE_SIGNING_ALLOWED = YES' > apple/Local.xcconfig
-
-      - name: Build macOS
-        if: matrix.platform == 'macos'
-        env:
-          FLUXDO_MACOS_ARCH: ${{ matrix.arch }}
-          FLUTTER_XCODE_EXCLUDED_ARCHS: ${{ matrix.excluded-arch }}
-          HAS_CODESIGN_CERT: ${{ secrets.MACOS_CODESIGN_P12_BASE64 != '' }}
-        run: |
-          dart tool/flutterw.dart build macos --release
-          mkdir -p dist
-          APP_PATH="build/macos/Build/Products/Release/shuiyuanapp.app"
-          lipo -archs "$APP_PATH/Contents/MacOS/shuiyuanapp" | grep -qw "${{ matrix.arch }}"
-          # 有证书时校验产物确实用自签证书签名(而非静默回退 adhoc)
-          if [ "$HAS_CODESIGN_CERT" = "true" ]; then
-            codesign -dvv "$APP_PATH" 2>&1 | grep "Authority=FluxDO Code Signing"
-            if codesign -dv "$APP_PATH" 2>&1 | grep -q "flags=0x2(adhoc)"; then
-              echo "error: 产物仍是 adhoc 签名" >&2
-              exit 1
-            fi
-          fi
-
-      - name: Package macOS DMG
-        if: matrix.platform == 'macos'
-        run: |
-          cat > dmg-config.json << 'DMGEOF'
-          {
-            "title": "ShuiyuanApp",
-            "contents": [
-              { "x": 448, "y": 344, "type": "link", "path": "/Applications" },
-              { "x": 192, "y": 344, "type": "file", "path": "build/macos/Build/Products/Release/shuiyuanapp.app" }
-            ],
-            "window": {
-              "size": { "width": 660, "height": 500 }
-            }
-          }
-          DMGEOF
-          appdmg dmg-config.json "dist/shuiyuanapp-macos-${{ matrix.arch }}.dmg"
 
       - name: Setup NuGet
         if: matrix.platform == 'windows'
@@ -273,137 +159,12 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: artifact-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}
+          name: artifact-${{ matrix.platform }}-${{ matrix.arch }}
           path: ./dist
           overwrite: true
 
-  flatpak_prepare_sources:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_LINUX_VERSION }}
-          cache: true
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Prepare Flatpak source tree
-        env:
-          PUB_CACHE: ${{ github.workspace }}/.pub-cache
-        run: bash scripts/ci/flatpak/prepare_source_tree.sh
-
-      - name: Upload Flatpak source tree artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: flatpak-source-tree-internal
-          path: .artifacts/flatpak/shuiyuanapp-flatpak-source-tree.tar.gz
-          if-no-files-found: error
-          overwrite: true
-
-  ensure_flatpak_wpe_layer:
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
-      options: --privileged
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Build WPE layer
-        run: |
-          flatpak --system remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          xvfb-run --auto-servernum flatpak-builder \
-            --repo=repo \
-            --disable-rofiles-fuse \
-            --install-deps-from=flathub \
-            --force-clean \
-            --default-branch=stable \
-            --arch=x86_64 \
-            --ccache \
-            --verbose \
-            flatpak_wpe_layer \
-            flatpak/com.github.labyrinth0419.shuiyuanapp.wpe-layer.yml
-          bash scripts/ci/flatpak/package_wpe_layer.sh \
-            flatpak_wpe_layer \
-            dist/shuiyuanapp-flatpak-wpe-layer-gnome48-x86_64.tar.zst
-
-      - name: Upload WPE layer workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: flatpak-wpe-layer-current
-          path: |
-            dist/shuiyuanapp-flatpak-wpe-layer-gnome48-x86_64.tar.zst
-            dist/shuiyuanapp-flatpak-wpe-layer-gnome48-x86_64.tar.zst.sha256
-          if-no-files-found: error
-          overwrite: true
-
-  flatpak_package:
-    needs:
-      - flatpak_prepare_sources
-      - ensure_flatpak_wpe_layer
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
-      options: --privileged
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download Flatpak source tree artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: flatpak-source-tree-internal
-          path: .artifacts/flatpak
-
-      - name: Download WPE layer artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: flatpak-wpe-layer-current
-          path: flatpak/stage/wpe-layer
-
-      - name: Extract Flatpak source tree
-        run: |
-          echo "解包前:" && df -h /
-          rm -rf flatpak/stage/source-tree
-          mkdir -p flatpak/stage/source-tree
-          tar -xzf .artifacts/flatpak/shuiyuanapp-flatpak-source-tree.tar.gz -C flatpak/stage/source-tree
-          rm -rf .artifacts/flatpak
-          ls -la flatpak/stage/source-tree
-          du -sh flatpak/stage/source-tree flatpak/stage/wpe-layer || true
-          echo "解包并清理源包后:" && df -h /
-
-      - name: Build Flatpak bundle
-        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        with:
-          manifest-path: flatpak/com.github.labyrinth0419.shuiyuanapp.yml
-          bundle: shuiyuanapp-linux-x86_64.flatpak
-          branch: stable
-          repository-name: flathub
-          arch: x86_64
-          verbose: true
-          upload-artifact: false
-
-      - name: Upload Flatpak artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: artifact-linux-flatpak-x86_64
-          path: shuiyuanapp-linux-x86_64.flatpak
-          if-no-files-found: error
-          overwrite: true
-
   changelog:
-    needs:
-      - build
-      - flatpak_package
+    needs: build
     runs-on: ubuntu-latest
     if: ${{ !contains(github.ref, '-') && github.ref_name != 'v0.1.0' }}
     permissions:
@@ -472,9 +233,7 @@ jobs:
           fi
 
   upload:
-    needs:
-      - build
-      - flatpak_package
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -529,10 +288,6 @@ jobs:
           echo "::notice::release notes 范围 = ${RANGE}"
           # GH Release body + TG 文本源（带 markdown 链接、分组、PR、贡献者）
           git cliff "$RANGE" "${EXTRA[@]}" --strip header --output release_notes.md
-          # AltStore localizedDescription 用的 plain 文本（无 markdown 链接）
-          git cliff "$RANGE" "${EXTRA[@]}" --strip all \
-            --body "$(cat .github/cliff-plain.tera)" \
-            --output release_notes.txt
 
       - name: Fallback - Generate release notes (legacy bash)
         if: steps.cliff_notes.outcome == 'failure'
@@ -558,8 +313,6 @@ jobs:
               grep -v '^- chore: bump version to ' >> "$out" || true
             echo "" >> "$out"
           done
-          # fallback 模式下 plain 文本直接复制 markdown 版本
-          cp release_notes.md release_notes.txt
 
       - name: Compose release notes (highlights + folded detail)
         run: |
@@ -590,82 +343,3 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Update AltStore Source
-        if: env.IS_STABLE == 'true'
-        run: |
-          VERSION="${GITHUB_REF#refs/tags/v}"
-          VERSION_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}/shuiyuanapp-unsigned.ipa"
-          IPA_SIZE=$(stat -c%s "./dist/shuiyuanapp-unsigned.ipa" 2>/dev/null || stat -f%z "./dist/shuiyuanapp-unsigned.ipa")
-          # 从 plain 版本按段落边界截断到 1500 字符以内，避免硬截到段落中间
-          VERSION_DESC=$(awk 'BEGIN{RS=""; ORS="\n\n"; n=0} {n+=length($0)+2; if(n>1500) exit; print}' release_notes.txt)
-
-          # 尝试从 gh-pages 获取已有的 source.json（保留历史版本）
-          EXISTING_SOURCE=""
-          if git fetch origin gh-pages 2>/dev/null; then
-            EXISTING_SOURCE=$(git show origin/gh-pages:source.json 2>/dev/null || echo "")
-          fi
-
-          # 包名已变更时不继承旧客户端的下载历史。
-          if [ -n "$EXISTING_SOURCE" ] && ! echo "$EXISTING_SOURCE" | jq -e ' .apps[0].bundleIdentifier == "com.github.labyrinth0419.shuiyuanapp" ' > /dev/null; then
-            EXISTING_SOURCE=""
-          fi
-
-          if [ -n "$EXISTING_SOURCE" ]; then
-            # 基于已有的 source.json，追加新版本
-            echo "$EXISTING_SOURCE" | jq \
-              --arg ver "$VERSION" \
-              --arg date "$VERSION_DATE" \
-              --arg url "$DOWNLOAD_URL" \
-              --argjson size "$IPA_SIZE" \
-              --arg desc "$VERSION_DESC" \
-              '.apps[0].versions = [{
-                "version": $ver,
-                "date": $date,
-                "downloadURL": $url,
-                "size": $size,
-                "localizedDescription": $desc
-              }] + [.apps[0].versions[] | select(.version != $ver)]' \
-              > altstore/source.json
-          else
-            # 首次生成，基于模板
-            jq \
-              --arg ver "$VERSION" \
-              --arg date "$VERSION_DATE" \
-              --arg url "$DOWNLOAD_URL" \
-              --argjson size "$IPA_SIZE" \
-              --arg desc "$VERSION_DESC" \
-              '.apps[0].versions = [{
-                "version": $ver,
-                "date": $date,
-                "downloadURL": $url,
-                "size": $size,
-                "localizedDescription": $desc
-              }]' \
-              altstore/source.json > altstore/source_tmp.json
-            mv altstore/source_tmp.json altstore/source.json
-          fi
-
-      - name: Prepare GitHub Pages
-        if: env.IS_STABLE == 'true'
-        run: |
-          mkdir -p gh-pages-deploy
-          cp altstore/source.json gh-pages-deploy/
-          # App Icon 文件名会随图标重构变化（如 #272 把 Icon-App-1024x1024@1x.png
-          # 改成了 AppIcon-Light/Dark-1024x1024.png），这里动态挑一张 1024 的非 dark 图，
-          # 避免硬编码路径失效导致整个发布 job 中断。
-          icon_src=$(ls ios/Runner/Assets.xcassets/AppIcon.appiconset/*1024* 2>/dev/null | grep -iv dark | head -n1)
-          if [ -z "$icon_src" ]; then
-            echo "::error::未找到 1024 App Icon，无法生成 gh-pages icon.png"
-            exit 1
-          fi
-          cp "$icon_src" gh-pages-deploy/icon.png
-
-      - name: Deploy to GitHub Pages
-        if: env.IS_STABLE == 'true'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./gh-pages-deploy
-          keep_files: true

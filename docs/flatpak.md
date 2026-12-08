@@ -1,13 +1,10 @@
 # Flatpak 打包方案
 
-当前 Linux 发布链路改为“两层 CI”：
+水源 App 的[正式发布](release.md)不构建或分发 Flatpak。`flatpak-wpe-layer.yaml` 仍可手动构建 WPE 依赖层，但不会创建 GitHub Release。下文保留原 FluxDO 的 CI 设计和本地打包笔记供参考。
 
-- `flatpak-wpe-layer` 单独构建并发布预编译的 WPE 依赖层。
-- 主 `Build and Release` 先确保依赖层存在，再构建 Fluxdo 自己。
+## 原 CI 设计
 
-## 当前设计
-
-CI 分成三部分：
+原流程分成三部分：
 
 0. `flatpak-wpe-layer`
    - 使用 `flatpak/com.github.lingyan000.fluxdo.wpe-layer.yml` 单独构建：

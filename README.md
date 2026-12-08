@@ -42,7 +42,7 @@ flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
 python tool/generate_shuiyuan_icons.py
 ```
 
-正式版本见 [ShuiyuanApp Releases](https://github.com/Labyrinth0419/ShuiyuanApp/releases)，问题反馈请到[本仓库的 Issues](https://github.com/Labyrinth0419/ShuiyuanApp/issues)。本地构建默认不检查更新；如需启用，请指定本项目而非上游仓库：
+目前只发布 Windows x64 和 Android 安装包，下载见 [ShuiyuanApp Releases](https://github.com/Labyrinth0419/ShuiyuanApp/releases)，问题反馈请到[本仓库的 Issues](https://github.com/Labyrinth0419/ShuiyuanApp/issues)。本地构建默认不检查更新；如需启用，请指定本项目而非上游仓库：
 
 ```powershell
 flutter build windows --dart-define=SHUIYUAN_UPDATE_REPOSITORY=Labyrinth0419/ShuiyuanApp

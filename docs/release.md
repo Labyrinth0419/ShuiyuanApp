@@ -1,9 +1,11 @@
-# 发版与 iOS IPA
+# 正式发布与本地打包
+
+正式发布只构建 Windows x64（安装程序和便携 ZIP）与 Android（`arm64-v8a`、`armeabi-v7a`、`x86_64` 三种 APK）。稳定版标签的四个构建任务全部成功后，CI 才创建 GitHub Release。iOS、macOS 暂不发布，不更新 AltStore；下文的 IPA 命令仅用于本地打包。
 
 ## 版本亮点(stable 发版前)
 
 stable 版本的发布日志正文取自 `highlights/v<版本>.md`(用户视角亮点),GitHub Release 会把全量
-commit 明细折叠在 `<details>` 里,Telegram / AltStore 只发亮点。文件缺失时 CI 自动回退全量明细,
+commit 明细折叠在 `<details>` 里。文件缺失时 CI 自动回退全量明细,
 不挡发版,但 `release.dart` 会在发版信息里警告。
 
 发版前在 Claude Code 里运行 `/release-highlights` 起草,人工修订后提交(tag 必须打在包含该文件的
