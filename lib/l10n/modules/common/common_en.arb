@@ -101,6 +101,7 @@
   "common_shareFailed": "Failed to share, please retry",
   "common_shareImage": "Share image",
   "common_shareLink": "Share link",
+  "common_sendToOtherApp": "Send to another app",
   "common_sizeBytes": "{size} Bytes",
   "@common_sizeBytes": {
     "placeholders": {

@@ -1,7 +1,10 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:app_icons/app_icons.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,7 +14,10 @@ import '../l10n/s.dart';
 import '../services/download_service.dart';
 import '../services/public_file_channel.dart';
 import '../services/toast_service.dart';
+import '../widgets/common/app_bottom_sheet.dart';
 import 'platform_utils.dart';
+
+enum _LinkAction { copy, send }
 
 /// 文件分享/保存结果。
 ///
@@ -52,6 +58,40 @@ class ShareUtils {
       return base;
     }
     return '$base?u=$username';
+  }
+
+  /// 复制无需系统分享能力；只有用户选择发送时才调起其他应用。
+  static Future<void> shareLink(BuildContext context, String url, {String? subject}) async {
+    final l10n = context.l10n;
+    final action = await AppBottomSheet.show<_LinkAction>(
+      context: context,
+      title: l10n.common_share,
+      builder: (sheet) => Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Symbols.content_copy_rounded),
+          title: Text(l10n.common_shareLink),
+          subtitle: Text(l10n.common_copyLink),
+          onTap: () => Navigator.pop(sheet, _LinkAction.copy),
+        ),
+        ListTile(
+          leading: const Icon(Symbols.share_rounded),
+          title: Text(l10n.common_sendToOtherApp),
+          onTap: () => Navigator.pop(sheet, _LinkAction.send),
+        ),
+      ]),
+    );
+    switch (action) {
+      case _LinkAction.copy:
+        await Clipboard.setData(ClipboardData(text: url));
+        ToastService.showSuccess(l10n.common_linkCopied);
+      case _LinkAction.send:
+        if (!context.mounted) return;
+        final box = context.findRenderObject() as RenderBox?;
+        await SharePlus.instance.share(ShareParams(text: url, subject: subject,
+          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size));
+      case null:
+        return;
+    }
   }
 
   /// 图片扩展名 → 标准 MIME 类型(jpg 的正确 MIME 是 image/jpeg;

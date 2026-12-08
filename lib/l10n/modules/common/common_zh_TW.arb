@@ -115,6 +115,7 @@
   "common_shareFailed": "分享失敗，請重試",
   "common_shareImage": "分享圖片",
   "common_shareLink": "分享連結",
+  "common_sendToOtherApp": "傳送到其他應用程式",
   "common_sizeBytes": "{size} 位元組",
   "@common_sizeBytes": {
     "placeholders": {
