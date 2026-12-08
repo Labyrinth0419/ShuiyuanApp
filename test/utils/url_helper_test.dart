@@ -66,6 +66,19 @@ void main() {
   });
 
   group('UrlHelper.resolveUrlWithCdn', () {
+    test('水源受保护表情始终从 HTTPS 原站加载，并去掉重复的存储前缀', () {
+      const path = '/secure-uploads/original/4X/example.png';
+      const origin = 'https://shuiyuan.sjtu.edu.cn';
+      for (final url in [
+        'http://shuiyuan.sjtu.edu.cn/secure-uploads$path',
+        '/secure-uploads$path', path, '$origin$path',
+      ]) {
+        expect(UrlHelper.resolveUrlWithCdn(url), '$origin$path');
+      }
+      const external = 'https://example.org/secure-uploads$path';
+      expect(UrlHelper.resolveUrlWithCdn(external), external);
+    });
+
     test('uses CDN for relative media paths', () {
       expect(
         UrlHelper.resolveUrlWithCdn('/uploads/default/optimized/1X/test_2_690x200.png'),

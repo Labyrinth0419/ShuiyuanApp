@@ -7,8 +7,31 @@ class UrlHelper {
   static String? _debugS3CdnUrlOverride;
   static String? _debugS3BaseUrlOverride;
 
+  // 水源部分旧 cooked 把存储前缀拼了两次；即使登录成功，重定向后的对象也是 404。
+  static String? _secureUpload(String url) {
+    const prefix = '/secure-uploads/';
+    if (!url.contains(prefix)) return null;
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.path.startsWith(prefix)) return null;
+    final site = Uri.parse(AppConstants.baseUrl);
+    if ((uri.hasAuthority && uri.authority != site.host) ||
+        (uri.hasScheme &&
+            (!uri.hasAuthority ||
+                (uri.scheme != 'https' && uri.scheme != 'http')))) {
+      return null;
+    }
+    final path = uri.path.startsWith('/secure-uploads/secure-uploads/')
+        ? uri.path.substring(prefix.length - 1)
+        : uri.path;
+    return uri
+        .replace(scheme: site.scheme, host: site.host, path: _withPrefix(path))
+        .toString();
+  }
+
   /// 与 Discourse getURL 一致：仅补全站内相对路径，不走 CDN。
   static String resolveUrl(String url) {
+    final secure = _secureUpload(url);
+    if (secure != null) return secure;
     if (!_shouldResolve(url)) {
       return url;
     }
@@ -34,6 +57,8 @@ class UrlHelper {
 
   /// 与 Discourse getURLWithCDN 一致：媒体资源优先走 CDN，并处理 S3 CDN 重写。
   static String resolveUrlWithCdn(String url) {
+    final secure = _secureUpload(url);
+    if (secure != null) return secure;
     if (!_shouldResolve(url)) {
       return url;
     }
@@ -89,7 +114,9 @@ class UrlHelper {
 
     bool hostMatches(String? base) {
       if (base == null || base.isEmpty) return false;
-      final baseUri = Uri.tryParse(base.startsWith('//') ? 'https:$base' : base);
+      final baseUri = Uri.tryParse(
+        base.startsWith('//') ? 'https:$base' : base,
+      );
       final baseHost = baseUri?.host ?? '';
       if (baseHost.isEmpty) return false;
       return host == baseHost || host.endsWith('.$baseHost');
