@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/emoji.dart';
 import '../../providers/discourse_providers.dart';
+import '../../utils/emoji_search.dart';
 import '../../utils/noto_emoji.dart';
 import '../../utils/url_helper.dart';
 import '../common/noto_emoji_glyph.dart';
@@ -77,6 +78,18 @@ class _EmojiPickerState extends ConsumerState<EmojiPicker>
   /// initialSearch 只消费一次 —— 面板保活(wantKeepAlive),不设标志会在
   /// 每次 rebuild 时反复弹搜索面板。
   bool _initialSearchHandled = false;
+
+  /// 按 emojiGroups 引用缓存扁平列表，避免每次 rebuild 重建搜索索引。
+  Map<String, List<Emoji>>? _flatEmojisSource;
+  List<Emoji> _flatEmojis = const [];
+
+  List<Emoji> _allEmojisFor(Map<String, List<Emoji>> emojiGroups) {
+    if (!identical(_flatEmojisSource, emojiGroups)) {
+      _flatEmojisSource = emojiGroups;
+      _flatEmojis = emojiGroups.values.expand((e) => e).toList(growable: false);
+    }
+    return _flatEmojis;
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -209,7 +222,8 @@ class _EmojiPickerState extends ConsumerState<EmojiPicker>
     String? initialQuery,
   }) async {
     if (emojiGroups == null || emojiGroups.isEmpty) return;
-    final allEmojis = emojiGroups.values.expand((e) => e).toList();
+    final allEmojis = _allEmojisFor(emojiGroups);
+    final recentNames = _recentEmojiSnapshot ?? _recentEmojiNames;
     final onSelected = widget.onEmojiSelected;
 
     final selectedEmoji = await showAppBottomSheet<Emoji>(
@@ -217,8 +231,11 @@ class _EmojiPickerState extends ConsumerState<EmojiPicker>
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (context) =>
-          _EmojiSearchSheet(allEmojis: allEmojis, initialQuery: initialQuery),
+      builder: (context) => _EmojiSearchSheet(
+        allEmojis: allEmojis,
+        recentNames: recentNames,
+        initialQuery: initialQuery,
+      ),
     );
 
     if (selectedEmoji != null) {
@@ -300,7 +317,8 @@ class _EmojiPickerState extends ConsumerState<EmojiPicker>
     // 内联搜索态:整个内容区切换为搜索视图(桌面悬浮弹层场景)
     if (_searching) {
       return _EmojiSearchView(
-        allEmojis: emojiGroups.values.expand((e) => e).toList(),
+        allEmojis: _allEmojisFor(emojiGroups),
+        recentNames: _recentEmojiSnapshot ?? _recentEmojiNames,
         onSelected: _onEmojiTap,
         onClose: () => setState(() => _searching = false),
         bottomPadding: widget.bottomPadding,
@@ -660,6 +678,7 @@ class _EmojiCell extends StatelessWidget {
 /// 不自动退出搜索态 —— 与弹层"连续选择"语义一致。
 class _EmojiSearchView extends StatefulWidget {
   final List<Emoji> allEmojis;
+  final List<String> recentNames;
   final ValueChanged<Emoji> onSelected;
   final VoidCallback onClose;
 
@@ -668,6 +687,7 @@ class _EmojiSearchView extends StatefulWidget {
 
   const _EmojiSearchView({
     required this.allEmojis,
+    this.recentNames = const [],
     required this.onSelected,
     required this.onClose,
     this.bottomPadding = 0,
@@ -686,7 +706,7 @@ class _EmojiSearchViewState extends State<_EmojiSearchView> {
   void initState() {
     super.initState();
     _searchController.addListener(() {
-      setState(() => _query = _searchController.text.toLowerCase().trim());
+      setState(() => _query = _searchController.text.trim());
     });
   }
 
@@ -701,14 +721,11 @@ class _EmojiSearchViewState extends State<_EmojiSearchView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final results = _query.isEmpty
-        ? <Emoji>[]
-        : widget.allEmojis.where((emoji) {
-            return emoji.name.toLowerCase().contains(_query) ||
-                emoji.searchAliases.any(
-                  (alias) => alias.toLowerCase().contains(_query),
-                );
-          }).toList();
+    final results = EmojiSearchIndex.searchAll(
+      widget.allEmojis,
+      _query,
+      recentNames: widget.recentNames,
+    );
 
     return Column(
       children: [
@@ -820,11 +837,16 @@ class _EmojiSearchViewState extends State<_EmojiSearchView> {
 /// 表情搜索面板 (Bottom Sheet)
 class _EmojiSearchSheet extends StatefulWidget {
   final List<Emoji> allEmojis;
+  final List<String> recentNames;
 
   /// 预填的搜索词(从编辑器 `:` 浮层带过来)。
   final String? initialQuery;
 
-  const _EmojiSearchSheet({required this.allEmojis, this.initialQuery});
+  const _EmojiSearchSheet({
+    required this.allEmojis,
+    this.recentNames = const [],
+    this.initialQuery,
+  });
 
   @override
   State<_EmojiSearchSheet> createState() => _EmojiSearchSheetState();
@@ -839,7 +861,7 @@ class _EmojiSearchSheetState extends State<_EmojiSearchSheet> {
   void initState() {
     super.initState();
     _searchController.addListener(() {
-      setState(() => _query = _searchController.text.toLowerCase().trim());
+      setState(() => _query = _searchController.text.trim());
     });
     final initial = widget.initialQuery;
     if (initial != null && initial.isNotEmpty) {
@@ -863,14 +885,11 @@ class _EmojiSearchSheetState extends State<_EmojiSearchSheet> {
     final theme = Theme.of(context);
     final mediaQuery = MediaQuery.of(context);
 
-    final results = _query.isEmpty
-        ? <Emoji>[]
-        : widget.allEmojis.where((emoji) {
-            return emoji.name.toLowerCase().contains(_query) ||
-                emoji.searchAliases.any(
-                  (alias) => alias.toLowerCase().contains(_query),
-                );
-          }).toList();
+    final results = EmojiSearchIndex.searchAll(
+      widget.allEmojis,
+      _query,
+      recentNames: widget.recentNames,
+    );
 
     return AppSheetScaffold(
       showCloseButton: false,
