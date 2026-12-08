@@ -9,6 +9,7 @@ Widget buildDefaultOnebox({
   required ThemeData theme,
   required dynamic element,
   List<LinkCount>? linkCounts,
+  bool preferInApp = false,
 }) {
   // 提取点击数（支持 data-clicks 属性）
   final clickCount = extractClickCountFromOnebox(element, linkCounts: linkCounts);
@@ -40,7 +41,7 @@ Widget buildDefaultOnebox({
   return OneboxContainer(
     onTap: () async {
       if (url.isNotEmpty) {
-        await launchContentLink(context, url);
+        await launchContentLink(context, url, preferInApp: preferInApp);
       }
     },
     child: Column(

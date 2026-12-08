@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:app_icons/app_icons.dart';
 
 import '../../../../models/topic.dart';
+import '../../../../utils/shuiyuan_onebox.dart';
+import 'lazy_video_builder.dart';
 import 'onebox/onebox_type.dart';
 import 'onebox/default_onebox_builder.dart';
+import 'onebox/onebox_base.dart' show extractUrl;
 import 'onebox/user_onebox_builder.dart';
 import 'onebox/github_onebox_builder.dart';
 import 'onebox/social_onebox_builder.dart';
@@ -21,7 +24,20 @@ Widget buildOneboxCard({
   List<LinkCount>? linkCounts,
 }) {
   try {
-    // 检测 onebox 类型
+    final url = extractUrl(element);
+    final video = oneboxVideoFor(url);
+    if (video != null) {
+      return buildPlayableOnebox(element, video, linkCounts);
+    }
+    if (element.classes.contains('shuiyuan-link-card')) {
+      return buildDefaultOnebox(
+        context: context,
+        theme: theme,
+        element: element,
+        linkCounts: linkCounts,
+        preferInApp: Uri.tryParse(url)?.host == 'b23.tv',
+      );
+    }
     final type = detectOneboxType(element);
 
     // 根据类型路由到对应的 builder

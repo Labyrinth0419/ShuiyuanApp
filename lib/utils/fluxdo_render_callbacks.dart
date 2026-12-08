@@ -65,6 +65,7 @@ import '../widgets/media_player/video/discourse_video_player.dart';
 import '../widgets/content/discourse_html_content/image_utils.dart';
 import '../widgets/content/discourse_html_content/lazy_image.dart';
 import '../widgets/content/lazy_load_scope.dart';
+import 'shuiyuan_onebox.dart';
 
 /// 把 fluxdo_render 的全部 callback 一次性创建好,给 FluxdoRender 用。
 ///
@@ -166,7 +167,9 @@ class FluxdoRenderCallbacks {
   }) {
     return FluxdoRender(
       key: key,
-      cookedHtml: cookedHtml,
+      cookedHtml: parsedNodes == null
+          ? repairShuiyuanOneboxes(cookedHtml)
+          : cookedHtml,
       parsedNodes: parsedNodes,
       baseTextStyle: baseTextStyle,
       selectionEnabled: selectionEnabled,
@@ -224,7 +227,7 @@ class FluxdoRenderCallbacks {
   /// onebox/video 的点击数走另一条路(builder 传 linkCounts 按 URL 匹配),
   /// 不在这里注入(`_injectClickCounts` 正则只匹配普通 `<a>` 不匹配 aside)。
   static String preprocessCookedForRender(Post post) {
-    var html = post.cooked;
+    var html = repairShuiyuanOneboxes(post.cooked);
     html = _injectMentionStatusEmoji(html, post.mentionedUsers);
     html = _injectClickCounts(html, post.linkCounts);
     return html;

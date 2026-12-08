@@ -67,7 +67,11 @@ bool _isImageLinkUrl(String url) {
 ///
 /// 根据用户偏好决定使用内置浏览器还是外部浏览器
 /// 如果启用了链接安全检查，会根据链接风险等级显示确认对话框
-Future<void> launchExternalLink(BuildContext context, String url) async {
+Future<void> launchExternalLink(
+  BuildContext context,
+  String url, {
+  bool preferInApp = false,
+}) async {
   if (url.isEmpty) return;
   final uri = Uri.tryParse(url);
   if (uri == null) return;
@@ -107,9 +111,8 @@ Future<void> launchExternalLink(BuildContext context, String url) async {
     context,
     listen: false,
   ).read(preferencesProvider);
-  final preferInApp = prefs.openExternalLinksInAppBrowser;
-
-  if (preferInApp && (uri.scheme == 'http' || uri.scheme == 'https')) {
+  if ((preferInApp || prefs.openExternalLinksInAppBrowser) &&
+      (uri.scheme == 'http' || uri.scheme == 'https')) {
     WebViewPage.open(context, url);
     return;
   }
@@ -147,6 +150,7 @@ Future<void> launchContentLink(
   void Function(int topicId, String? topicSlug, int? postNumber)?
   onInternalLinkTap,
   void Function(String url)? onDownloadAttachment,
+  bool preferInApp = false,
 }) async {
   if (url.isEmpty) return;
   if (url.startsWith('upload://')) {
@@ -292,7 +296,7 @@ Future<void> launchContentLink(
   }
 
   // 7. 外部链接 → 根据用户偏好决定
-  await launchExternalLink(context, url);
+  await launchExternalLink(context, url, preferInApp: preferInApp);
 }
 
 /// 强制在外部浏览器打开链接，绕过 App Links

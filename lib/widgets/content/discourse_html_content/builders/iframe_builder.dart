@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -135,13 +136,59 @@ class IframeAttributes {
 
   /// 获取完整 URL
   String get fullUrl => UrlHelper.resolveUrl(src);
+
+  // 独立的应用来源，不借用水源域名、Cookie 或当前帖子的 URL。
+  static const playerDocumentUrl =
+      'https://com.github.labyrinth0419.shuiyuanapp/player';
+
+  String? get videoDocument {
+    final uri = Uri.tryParse(fullUrl);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.hasPort ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    final youtube =
+        uri.host == 'www.youtube.com' &&
+        RegExp(r'^/embed/[A-Za-z0-9_-]{11}$').hasMatch(uri.path);
+    final bili =
+        uri.host == 'player.bilibili.com' && uri.path == '/player.html';
+    if (!youtube && !bili) return null;
+    final url = const HtmlEscape(
+      HtmlEscapeMode.attribute,
+    ).convert(uri.toString());
+    return '''<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin"><link rel="icon" href="data:,">
+<style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block;background:black;overflow:hidden}</style>
+</head><body><iframe title="${youtube ? 'YouTube' : '哔哩哔哩'}" src="$url" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></body></html>''';
+  }
+
+  Map<String, String> get initialHeaders {
+    final uri = Uri.tryParse(fullUrl);
+    // YouTube 要求直接加载 embed 的 WebView 用应用 ID 标识自己，而非水源来源页。
+    if (uri != null &&
+        uri.host == 'www.youtube.com' &&
+        uri.path.startsWith('/embed/')) {
+      return const {'Referer': 'https://com.github.labyrinth0419.shuiyuanapp'};
+    }
+    if (uri?.host == 'player.bilibili.com') return const {};
+    return {'Referer': AppConstants.baseUrl};
+  }
 }
 
 /// iframe Widget
 class IframeWidget extends StatefulWidget {
   final IframeAttributes attributes;
 
-  const IframeWidget({super.key, required this.attributes});
+  final bool userInitiated;
+
+  const IframeWidget({
+    super.key,
+    required this.attributes,
+    this.userInitiated = false,
+  });
 
   @override
   State<IframeWidget> createState() => _IframeWidgetState();
@@ -168,6 +215,14 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
     DynamicContentSuspensionService.instance.addListener(
       _handleDynamicContentSuspension,
     );
+    // 视频卡上的播放动作已明确授权创建控件；仍走现有 Windows WebView 配额。
+    if (widget.userInitiated &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.windows) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _activateWindowsWebView();
+      });
+    }
   }
 
   void _handleDynamicContentSuspension() {
@@ -304,6 +359,9 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
     final deferWindowsWebView =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     final showWebView = !deferWindowsWebView || _webViewActivated;
+    final document = widget.userInitiated ? attrs.videoDocument : null;
+    final documentUrl = WebUri(IframeAttributes.playerDocumentUrl);
+    final interceptDocument = document != null && deferWindowsWebView;
 
     // 构建内容 Widget
     Widget content = ClipRRect(
@@ -319,11 +377,42 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
                 webViewEnvironment: deferWindowsWebView
                     ? WindowsWebViewEnvironmentService.instance.environment
                     : null,
-                initialUrlRequest: URLRequest(
-                  url: WebUri(attrs.fullUrl),
-                  headers: {'Referer': AppConstants.baseUrl},
-                ),
-                initialSettings: _buildSettings(attrs),
+                initialUrlRequest: document == null
+                    ? URLRequest(
+                        url: WebUri(attrs.fullUrl),
+                        headers: attrs.initialHeaders,
+                      )
+                    : interceptDocument
+                    ? URLRequest(url: documentUrl)
+                    : null,
+                initialData: document != null && !interceptDocument
+                    ? InAppWebViewInitialData(
+                        data: document,
+                        baseUrl: documentUrl,
+                        historyUrl: documentUrl,
+                      )
+                    : null,
+                // WebView2 的 NavigateToString 丢弃 baseUrl；从本地应答主文档，让浏览器生成真实的嵌入来源。
+                shouldInterceptRequest: !interceptDocument
+                    ? null
+                    : (_, request) async {
+                        if (request.url.host != documentUrl.host) return null;
+                        final match =
+                            request.url.toString() == documentUrl.toString();
+                        return WebResourceResponse(
+                          contentType: 'text/html; charset=utf-8',
+                          // Windows 插件把此字段写入 Content-Encoding，而不是 charset。
+                          contentEncoding: '',
+                          statusCode: match ? 200 : 404,
+                          reasonPhrase: match ? 'OK' : 'Not Found',
+                          headers: const {'Cache-Control': 'no-store'},
+                          data: Uint8List.fromList(
+                            utf8.encode(match ? document : ''),
+                          ),
+                        );
+                      },
+                initialSettings: _buildSettings(attrs)
+                  ..useShouldInterceptRequest = interceptDocument,
                 initialUserScripts: WebViewSettings.compatPolyfillScripts,
                 onWebViewCreated: (controller) {
                   WebViewSettings.registerJsErrorReporter(controller);
@@ -352,6 +441,7 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
                   if (mounted) {
                     setState(() => _isLoaded = true);
                   }
+                  if (document != null) return;
                   // 注入 viewport meta 标签，确保内容正确缩放
                   await controller.evaluateJavascript(
                     source: '''

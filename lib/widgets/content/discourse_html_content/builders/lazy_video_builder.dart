@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:app_icons/app_icons.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:html/dom.dart' as dom;
 import '../../../../services/discourse_cache_manager.dart';
+import '../../../../services/onebox_video_preview.dart';
 import '../../../../utils/link_launcher.dart';
+import '../../../../utils/shuiyuan_onebox.dart';
 import 'iframe_builder.dart';
 import 'onebox/onebox_base.dart';
 
@@ -13,6 +17,9 @@ class _LazyVideoAttributes {
   final String thumbnailUrl;
   final String startTime;
   final String url;
+  final OneboxVideo? linkedVideo;
+  final bool needsPreview;
+  final String description;
 
   _LazyVideoAttributes({
     required this.provider,
@@ -21,10 +28,14 @@ class _LazyVideoAttributes {
     required this.thumbnailUrl,
     required this.startTime,
     required this.url,
+    this.linkedVideo,
+    this.needsPreview = false,
+    this.description = '',
   });
 
   /// 构建嵌入 iframe URL（与 Discourse lazy-iframe 组件一致）
   String get embedUrl {
+    if (linkedVideo case final video?) return video.player.toString();
     switch (provider) {
       case 'youtube':
         final buffer = StringBuffer(
@@ -48,6 +59,7 @@ class _LazyVideoAttributes {
   /// 品牌色
   Color get brandColor => switch (provider) {
     'youtube' => const Color(0xFFFF0000),
+    'bilibili' => const Color(0xFF00A1D6),
     'vimeo' => const Color(0xFF1ab7ea),
     'tiktok' => const Color(0xFF010101),
     _ => const Color(0xFF666666),
@@ -90,7 +102,8 @@ Widget? buildLazyVideo({
   final thumbnailUrl = (imgElement?.attributes['src'] as String?) ?? '';
 
   // 提取链接 URL
-  final titleLink = element.querySelector('a.title-link') ?? element.querySelector('a');
+  final titleLink =
+      element.querySelector('a.title-link') ?? element.querySelector('a');
   final url = (titleLink?.attributes['href'] as String?) ?? '';
 
   final videoAttrs = _LazyVideoAttributes(
@@ -112,27 +125,54 @@ Widget? buildLazyVideo({
     }
   }
 
+  return _LazyVideoWidget(videoAttrs: videoAttrs, clickCount: clickCount);
+}
+
+/// 完整卡片优先沿用水源元数据；仅占位链接缺标题时才允许匿名补全。
+Widget buildPlayableOnebox(
+  dom.Element el,
+  OneboxVideo video,
+  List<LinkCount>? linkCounts,
+) {
+  final name = video.provider == 'youtube' ? 'YouTube' : '哔哩哔哩';
+  final heading = el.querySelector('h3,h4')?.text.trim() ?? '';
+  final generated = el.classes.contains('shuiyuan-link-card');
+  final hasTitle =
+      heading.isNotEmpty &&
+      (!generated || el.attributes['data-link-label'] == 'true');
   return _LazyVideoWidget(
-    videoAttrs: videoAttrs,
-    clickCount: clickCount,
+    key: ValueKey(video.player),
+    videoAttrs: _LazyVideoAttributes(
+      provider: video.provider,
+      videoId: video.id,
+      linkedVideo: video,
+      title: hasTitle ? heading : '$name · ${video.id}',
+      needsPreview: !hasTitle,
+      description: el.querySelector('article p')?.text.trim() ?? '',
+      thumbnailUrl: el.querySelector('img.thumbnail')?.attributes['src'] ?? '',
+      startTime: '',
+      url: video.page.toString(),
+    ),
+    clickCount: extractClickCountFromOnebox(el, linkCounts: linkCounts),
   );
 }
 
 /// 懒加载视频 StatefulWidget：缩略图 ↔ iframe 切换
-class _LazyVideoWidget extends StatefulWidget {
+class _LazyVideoWidget extends ConsumerStatefulWidget {
   final _LazyVideoAttributes videoAttrs;
   final String? clickCount;
 
   const _LazyVideoWidget({
+    super.key,
     required this.videoAttrs,
     this.clickCount,
   });
 
   @override
-  State<_LazyVideoWidget> createState() => _LazyVideoWidgetState();
+  ConsumerState<_LazyVideoWidget> createState() => _LazyVideoWidgetState();
 }
 
-class _LazyVideoWidgetState extends State<_LazyVideoWidget> {
+class _LazyVideoWidgetState extends ConsumerState<_LazyVideoWidget> {
   bool _isLoaded = false;
 
   void _loadEmbed() {
@@ -146,15 +186,23 @@ class _LazyVideoWidgetState extends State<_LazyVideoWidget> {
     final theme = Theme.of(context);
     final attrs = widget.videoAttrs;
 
-    if (_isLoaded) {
-      return _buildIframe(attrs);
-    }
-
-    return _buildThumbnail(theme, attrs);
-  }
-
-  /// 阶段 1：缩略图卡片
-  Widget _buildThumbnail(ThemeData theme, _LazyVideoAttributes attrs) {
+    final preview = attrs.needsPreview
+        ? ref
+              .watch(
+                oneboxVideoPreviewProvider((
+                  provider: attrs.provider,
+                  id: attrs.videoId,
+                )),
+              )
+              .value
+        : null;
+    final title = preview?.title ?? attrs.title;
+    final pic = preview?.thumbnail;
+    final image = attrs.thumbnailUrl.isNotEmpty
+        ? discourseImageProvider(attrs.thumbnailUrl)
+        : pic == null
+        ? null
+        : NetworkImage(pic);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: ClipRRect(
@@ -165,55 +213,82 @@ class _LazyVideoWidgetState extends State<_LazyVideoWidget> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 缩略图 + 播放按钮
-              GestureDetector(
-                onTap: _loadEmbed,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: attrs.thumbnailUrl.isNotEmpty
-                          ? Image(
-                              image: discourseImageProvider(attrs.thumbnailUrl),
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => Container(
-                                color: Colors.black,
-                                child: const Center(
-                                  child: Icon(Symbols.video_library_rounded, size: 48, color: Colors.white54),
+              if (_isLoaded)
+                _buildIframe(attrs)
+              else
+                GestureDetector(
+                  onTap: _loadEmbed,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: image != null
+                            ? Image(
+                                image: image,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Container(
+                                      color: Colors.black,
+                                      child: const Center(
+                                        child: Icon(
+                                          Symbols.video_library_rounded,
+                                          size: 48,
+                                          color: Colors.white54,
+                                        ),
+                                      ),
+                                    ),
+                              )
+                            : const Center(
+                                child: Icon(
+                                  Symbols.video_library_rounded,
+                                  size: 48,
+                                  color: Colors.white54,
                                 ),
                               ),
-                            )
-                          : const Center(
-                              child: Icon(Symbols.video_library_rounded, size: 48, color: Colors.white54),
-                            ),
-                    ),
-                    // 播放按钮
-                    Container(
-                      width: 60,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: attrs.brandColor.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Symbols.play_arrow_rounded, color: Colors.white, size: 32),
-                    ),
-                  ],
+                      // 播放按钮
+                      Container(
+                        width: 60,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: attrs.brandColor.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Symbols.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 32,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               // 标题栏（点击打开视频链接）
-              if (attrs.title.isNotEmpty)
+              if (title.isNotEmpty)
                 GestureDetector(
                   onTap: attrs.url.isNotEmpty
-                      ? () => launchContentLink(context, attrs.url)
+                      ? () => launchContentLink(
+                          context,
+                          attrs.url,
+                          preferInApp:
+                              attrs.linkedVideo != null ||
+                              attrs.provider == 'youtube',
+                        )
                       : null,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.5,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
-                            attrs.title,
+                            title,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: attrs.url.isNotEmpty
                                   ? theme.colorScheme.primary
@@ -227,9 +302,22 @@ class _LazyVideoWidgetState extends State<_LazyVideoWidget> {
                           const SizedBox(width: 8),
                           OneboxClickCount(count: widget.clickCount!),
                         ],
-                    ],
+                      ],
+                    ),
                   ),
                 ),
+              if (attrs.description.isNotEmpty)
+                Container(
+                  color: theme.colorScheme.surface,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    attrs.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
             ],
           ),
@@ -247,7 +335,13 @@ class _LazyVideoWidgetState extends State<_LazyVideoWidget> {
     final iframeAttrs = IframeAttributes(
       src: embedUrl,
       allowFullscreen: true,
-      allow: {'accelerometer', 'autoplay', 'encrypted-media', 'gyroscope', 'picture-in-picture'},
+      allow: {
+        'accelerometer',
+        'autoplay',
+        'encrypted-media',
+        'gyroscope',
+        'picture-in-picture',
+      },
       title: attrs.title,
       classes: {'${attrs.provider}-onebox'},
     );
@@ -258,7 +352,7 @@ class _LazyVideoWidgetState extends State<_LazyVideoWidget> {
         aspectRatio: 16 / 9,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: IframeWidget(attributes: iframeAttrs),
+          child: IframeWidget(attributes: iframeAttrs, userInitiated: true),
         ),
       ),
     );
