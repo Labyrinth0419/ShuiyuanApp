@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 String get workspaceRootPath => _workspaceRootPath;
@@ -5,10 +6,18 @@ String get workspaceRootPath => _workspaceRootPath;
 String get flutterExecutable =>
     _readNonBlankEnv('FLUTTER_BIN') ??
     _resolveFlutterExecutableFromHome(_readNonBlankEnv('FLUXDO_FLUTTER_HOME')) ??
+    _resolveFlutterExecutableFromHome(_flutterHomeFromFvm()) ??
     _resolveFlutterExecutableFromHome(_readNonBlankEnv('FLUTTER_ROOT')) ??
     _resolveFlutterExecutableFromHome(_flutterHomeFromDartExecutable()) ??
     _resolveFlutterExecutableFromHome(_flutterHomeFromIdeaDartSdk()) ??
     (Platform.isWindows ? 'flutter.bat' : 'flutter');
+
+String get workspaceDartExecutable {
+  final flutter = File(flutterExecutable);
+  if (!flutter.isAbsolute) return Platform.resolvedExecutable;
+  final dart = File.fromUri(flutter.uri.resolve(Platform.isWindows ? 'dart.bat' : 'dart'));
+  return dart.existsSync() ? dart.path : Platform.resolvedExecutable;
+}
 
 String get toolingStampPath =>
     '.dart_tool${Platform.pathSeparator}fluxdo_tooling${Platform.pathSeparator}pubspec.stamp';
@@ -379,6 +388,14 @@ String? _resolveFlutterExecutableFromHome(String? flutterHome) {
       '$normalizedHome${Platform.pathSeparator}bin${Platform.pathSeparator}'
       '${Platform.isWindows ? 'flutter.bat' : 'flutter'}';
   return File(executable).existsSync() ? executable : null;
+}
+
+String? _flutterHomeFromFvm() {
+  final versions = Directory('$workspaceRootPath/.fvm/versions');
+  if (!versions.existsSync()) return null;
+  final config = File('$workspaceRootPath/.fvmrc');
+  final version = (jsonDecode(config.readAsStringSync()) as Map)['flutter'] as String;
+  return '${versions.path}/$version';
 }
 
 String? _flutterHomeFromDartExecutable() {

@@ -38,7 +38,7 @@ Future<void> _prepareApp() async {
 Future<void> _generateL10n() {
   return runOrExit(
     title: '生成 l10n',
-    executable: Platform.resolvedExecutable,
+    executable: workspaceDartExecutable,
     arguments: const ['tool/gen_l10n.dart'],
   );
 }
@@ -46,13 +46,13 @@ Future<void> _generateL10n() {
 Future<void> _runDoctor() async {
   stdout.writeln('==> 检查开发环境');
   await _printCommandStatus('Flutter', flutterExecutable, const ['--version']);
-  await _printCommandStatus('Dart', Platform.resolvedExecutable, const ['--version']);
+  await _printCommandStatus('Dart', workspaceDartExecutable, const ['--version']);
   await _printCommandStatus('Cargo', 'cargo', const ['--version']);
   await _printAndroidJavaStatus();
 
   stdout.writeln('==> 检查 l10n 生成状态');
   final l10nResult = await _runProcess(
-    Platform.resolvedExecutable,
+    workspaceDartExecutable,
     const ['tool/gen_l10n.dart', '--check'],
   );
   stdout.write(l10nResult.combinedOutput);
