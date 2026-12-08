@@ -64,6 +64,21 @@ abstract final class NotoEmoji {
   static String sitePath(String name) =>
       '/images/emoji/noto/${name.replaceFirst(':t', '/')}.png?v=16';
 
+  /// 标准表情的 Discourse 英文别名表（如 pig → [pig2]），供搜索离线/在线复用。
+  static final Map<String, List<String>> standardAliases = _readAliases();
+
+  static Map<String, List<String>> _readAliases() {
+    final map = <String, List<String>>{};
+    for (final row in notoEmojiRows.split('\n')) {
+      if (row.isEmpty || row.startsWith('@')) continue;
+      final fields = row.split('|');
+      if (fields[3].isNotEmpty) {
+        map[fields[0]] = fields[3].split(' ');
+      }
+    }
+    return map;
+  }
+
   /// 首次离线打开选择器时也有标准表情；站点快照优先，以保留自定义分组。
   static final Map<String, List<Emoji>> offlineGroups = _readGroups();
 
