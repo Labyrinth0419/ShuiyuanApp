@@ -6,6 +6,7 @@ import 'package:shuiyuanapp/widgets/common/error_view.dart';
 import 'package:shuiyuanapp/widgets/common/progressive_top_blur.dart';
 import 'package:m3e_ui/m3e_ui.dart';
 import 'package:shuiyuanapp/providers/preferences_provider.dart';
+import '../providers/post_signature_provider.dart';
 import 'package:shuiyuanapp/widgets/markdown_editor/composer_shortcuts.dart';
 import 'package:shuiyuanapp/widgets/markdown_editor/composer_switch_fade.dart';
 import 'package:shuiyuanapp/widgets/markdown_editor/markdown_editor.dart';
@@ -508,7 +509,7 @@ class _CreateTopicPageState extends ConsumerState<CreateTopicPage> {
       final service = ref.read(discourseServiceProvider);
       final topicId = await service.createTopic(
         title: _titleController.text.trim(),
-        raw: _contentController.text,
+        raw: publicPostWithSignature(ref, _contentController.text),
         categoryId: _selectedCategory!.id,
         tags: _selectedTags.isNotEmpty ? _selectedTags : null,
         createAsPostVoting: _createAsPostVoting,

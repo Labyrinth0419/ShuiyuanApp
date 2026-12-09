@@ -36,6 +36,7 @@ import '../widgets/common/error_view.dart';
 import '../widgets/common/paged_list_footer.dart';
 import '../widgets/common/smart_avatar.dart';
 import '../widgets/user/avatar_action_menu.dart';
+import '../widgets/user/received_retort_stats_action.dart';
 import '../widgets/content/collapsed_html_content.dart';
 import '../utils/fluxdo_render_callbacks.dart';
 import '../widgets/post/reply_sheet.dart';
@@ -2662,6 +2663,7 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage>
           icon: const Icon(Symbols.forum_rounded),
           tooltip: context.l10n.chat_title,
         ),
+      if (isOwnProfile && _user != null) ReceivedRetortStatsAction(user: _user!),
       SwipeDismissiblePopupMenuButton<String>(
         icon: const Icon(Symbols.more_vert_rounded),
         onSelected: (value) {

@@ -12,6 +12,8 @@ enum PluginHook {
   autoExpandLikes,
   topicPostNote,
   postMenuAction,
+  profileMenuAction,
+  postSignature,
 }
 
 /// 插件市场可读取的版本化描述，加载方式与权限授权由后续宿主实现。

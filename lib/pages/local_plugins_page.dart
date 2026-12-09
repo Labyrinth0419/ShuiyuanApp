@@ -4,11 +4,16 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../l10n/s.dart';
 
 import '../plugins/local_script.dart';
 import '../plugins/local_script_store.dart';
+import '../plugins/plugin_manifest.dart';
 import '../plugins/plugin_registry.dart';
 import '../plugins/script_engine.dart';
+import '../widgets/user/post_signature_plugin_settings.dart';
 
 class LocalPluginsPage extends StatefulWidget {
   const LocalPluginsPage({super.key});
@@ -59,10 +64,10 @@ class _LocalPluginsPageState extends State<LocalPluginsPage> {
       ) ??
       false;
 
-  Future<void> _install(bool sample) async {
+  Future<void> _install([String? bundledPlugin]) async {
     String source;
-    if (sample) {
-      source = await rootBundle.loadString('assets/plugins/shuiyuan-helper.js');
+    if (bundledPlugin != null) {
+      source = await rootBundle.loadString('assets/plugins/$bundledPlugin.js');
     } else {
       final selection = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -92,10 +97,16 @@ class _LocalPluginsPageState extends State<LocalPluginsPage> {
     final reads = topicIds.isEmpty
         ? ''
         : '\n会读取话题 ${topicIds.join('、')} 的可见正文段落和发帖时间（不含私信）。';
+    final stats = p.manifest.hooks.contains(PluginHook.profileMenuAction)
+        ? '\n手动统计时，App 每批读取本账号最多 30 条发言的贴表情数据。'
+        : '';
+    final signature = p.manifest.hooks.contains(PluginHook.postSignature)
+        ? '\n签名默认关闭；你为当前账号开启后，才会追加到公开发言的正文。'
+        : '';
     if (!mounted ||
         !await _confirm(
           old == null ? '启用「${p.manifest.name}」？' : '更新「${p.manifest.name}」？',
-          '${old == null ? p.manifest.version : '${old.manifest.version} → ${p.manifest.version}（保留配置和启停状态）'}\n${p.features.values.map((f) => f.title).join('、')}\n\n插件可使用对应位置的点赞数和用户名。$reads 不开放网络或账号凭据。',
+          '${old == null ? p.manifest.version : '${old.manifest.version} → ${p.manifest.version}（保留配置和启停状态）'}\n${p.features.values.map((f) => f.title).join('、')}\n\n插件可使用对应位置的点赞数和用户名。$reads$stats$signature 不开放网络或账号凭据。',
           old == null ? '安装并启用' : '替换脚本',
         )) {
       return;
@@ -169,6 +180,11 @@ class _LocalPluginsPageState extends State<LocalPluginsPage> {
                     ? (on) => _run(() => _set(p, f, 'enabled', on))
                     : null,
               ),
+              if (f.hook == PluginHook.postSignature && enabled && p.settings[f.id]!['enabled'] == true)
+                Consumer(builder: (context, ref, _) => ListTile(
+                  title: Text(context.l10n.preferences_postSignature),
+                  onTap: () => showPostSignaturePluginSettings(context, ref),
+                )),
               for (final opt in f.options.values)
                 if (enabled && p.settings[f.id]!['enabled'] == true)
                   if (opt.initial is bool)
@@ -270,17 +286,27 @@ class _LocalPluginsPageState extends State<LocalPluginsPage> {
               spacing: 8,
               children: [
                 FilledButton.icon(
-                  onPressed: () => _run(() => _install(false)),
+                  onPressed: () => _run(_install),
                   icon: const Icon(Icons.file_open_outlined),
                   label: const Text('导入 JS 插件'),
                 ),
                 OutlinedButton(
-                  onPressed: () => _run(() => _install(true)),
+                  onPressed: () => _run(() => _install('shuiyuan-helper')),
                   child: Text(
                     LocalScriptStore.items.any((p) => p.id == 'shuiyuan-helper')
                         ? '重新导入水源助手示例'
                         : '安装水源助手示例',
                   ),
+                ),
+                OutlinedButton(
+                  onPressed: () => _run(() => _install('received-retort-stats')),
+                  child: Text(LocalScriptStore.items.any((p) => p.id == 'received-retort-stats')
+                      ? '重新导入被贴表情统计' : '安装被贴表情统计'),
+                ),
+                OutlinedButton(
+                  onPressed: () => _run(() => _install('shuiyuan-post-signature')),
+                  child: Text(LocalScriptStore.items.any((p) => p.id == 'shuiyuan-post-signature')
+                      ? '重新导入发帖签名档' : '安装发帖签名档'),
                 ),
               ],
             ),

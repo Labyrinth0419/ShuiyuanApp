@@ -154,6 +154,27 @@ void main() {
       );
     }
   });
+  test('独立被贴表情插件只允许返回资料页的固定操作', () async {
+    final code = File('assets/plugins/received-retort-stats.js').readAsStringSync();
+    final plugin = await LocalScriptStore.inspect(code);
+    expect(plugin.id, 'received-retort-stats');
+    final feature = plugin.features.values.single;
+    expect(await plugin.render(feature, [{}]), [ScriptProfileMenuAction.receivedRetortStats]);
+    final invalid = await LocalScriptStore.inspect(code.replaceFirst(
+      "'receivedRetortStats'", "{action:'receivedRetortStats',username:'other'}",
+    ));
+    await expectLater(invalid.render(invalid.features.values.single, [{}]), throwsFormatException);
+  });
+  test('签名能力只用于独立签名插件，随插件禁用而消失', () async {
+    final code = File('assets/plugins/shuiyuan-post-signature.js').readAsStringSync();
+    final plugin = await LocalScriptStore.inspect(code);
+    PluginRegistry.register(plugin);
+    addTearDown(() => PluginRegistry.unregister(plugin.id));
+    expect(LocalScript.active(PluginHook.postSignature), hasLength(1));
+    PluginRegistry.setEnabled(plugin.id, false);
+    expect(LocalScript.active(PluginHook.postSignature), isEmpty);
+    await expectLater(LocalScriptStore.inspect(code.replaceFirst('shuiyuan-post-signature', 'other')), throwsFormatException);
+  });
   test('仅链接当前行中的用户名，不能把任意名字变成用户卡', () async {
     final p = await LocalScriptStore.inspect(
       source.replaceFirst(

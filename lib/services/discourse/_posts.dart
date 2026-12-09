@@ -165,8 +165,11 @@ mixin _PostsMixin on _DiscourseServiceBase {
   }
 
   /// 获取单个帖子完整数据（用于 MessageBus 刷新）
-  Future<Post> getPost(int postId) async {
-    final response = await _dio.get('/posts/$postId.json');
+  Future<Post> getPost(int postId, {bool isSilent = false}) async {
+    final response = await _dio.get(
+      '/posts/$postId.json',
+      options: isSilent ? Options(extra: const {FluxRequestKeys.isSilent: true}) : null,
+    );
     final data = response.data as Map<String, dynamic>;
     return Post.fromJson(data);
   }

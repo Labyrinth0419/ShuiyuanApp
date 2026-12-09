@@ -27,6 +27,9 @@ typedef ScriptUserList = ({
 /// 操作只作用于宿主当前楼层，脚本不能指定请求地址或替换帖子编号。
 enum ScriptPostMenuAction { viewRaw }
 
+/// 资料页仅允许调用宿主提供的固定、自用操作。
+enum ScriptProfileMenuAction { receivedRetortStats }
+
 typedef ScriptOption = ({String id, String title, Object initial});
 
 class ScriptFeature {
@@ -41,7 +44,9 @@ class ScriptFeature {
         hook != PluginHook.retortUsersLabel &&
         hook != PluginHook.autoExpandLikes &&
         hook != PluginHook.topicPostNote &&
-        hook != PluginHook.postMenuAction) {
+        hook != PluginHook.postMenuAction &&
+        hook != PluginHook.profileMenuAction &&
+        hook != PluginHook.postSignature) {
       throw const FormatException('本地脚本无权注册此接口。');
     }
     if (hook == PluginHook.topicPostNote && (topicId == null || topicId! < 1)) {
@@ -92,6 +97,10 @@ class LocalScript extends SitePlugin {
       apiVersion: definition['apiVersion'] as int,
       hooks: features.values.map((f) => f.hook).toSet(),
     );
+    if (manifest.id != 'shuiyuan-post-signature' &&
+        manifest.hooks.contains(PluginHook.postSignature)) {
+      throw const FormatException('当前签名档声明只用于水源签名档插件。');
+    }
     if (manifest.apiVersion != PluginManifest.currentApiVersion) {
       throw const FormatException('插件接口版本不兼容。');
     }
@@ -170,6 +179,11 @@ class LocalScript extends SitePlugin {
   }
 
   static Object _result(PluginHook hook, Map row, dynamic value) {
+    if (hook == PluginHook.profileMenuAction) {
+      if (value == '') return '';
+      if (value == 'receivedRetortStats') return ScriptProfileMenuAction.receivedRetortStats;
+      throw const FormatException('不支持的资料页菜单操作。');
+    }
     if (hook == PluginHook.postMenuAction) {
       if (value == '') return '';
       if (value == 'viewRaw') return ScriptPostMenuAction.viewRaw;

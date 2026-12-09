@@ -14,6 +14,7 @@ class UserAction {
   final int topicId;
   final String title;
   final String? slug;
+  final int? postId;
   final int? postNumber;
   final String? username;
   final String? avatarTemplate;
@@ -26,6 +27,7 @@ class UserAction {
     required this.topicId,
     required this.title,
     this.slug,
+    this.postId,
     this.postNumber,
     this.username,
     this.avatarTemplate,
@@ -40,6 +42,7 @@ class UserAction {
       topicId: json['topic_id'] as int,
       title: json['title'] as String? ?? '',
       slug: json['slug'] as String?,
+      postId: json['post_id'] as int?,
       postNumber: json['post_number'] as int?,
       username: json['acting_username'] as String? ?? json['username'] as String?,
       avatarTemplate: json['acting_avatar_template'] as String? ?? json['avatar_template'] as String?,

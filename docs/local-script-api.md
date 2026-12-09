@@ -26,6 +26,7 @@ Shuiyuan.register({
 | `likedUserLabel` | `{username: string}` | 已展开的点赞列表，24px 头像旁 |
 | `retortUsersLabel` | `{emoji: string, usernames: string[]}` | 对应贴表情胶囊旁，不改变胶囊点击行为 |
 | `postMenuAction` | `{postId: int, topicId: int, postNumber: int}` | 楼层「⋯」菜单；返回 `"viewRaw"` 添加「查看帖子源代码」，返回 `null` 或空字符串则不显示 |
+| `profileMenuAction` | `{}` | 当前账号资料页；返回 `"receivedRetortStats"` 显示「统计被贴表情」，空值不显示 |
 | `autoExpandLikes` | `{likeCount: int}` | 返回毫秒间隔，仅已登录、可见且有赞的楼层排队展开 |
 | `topicPostNote` | `{paragraphs: string[], createdAtMs: int}` | 在功能声明中指定一个正整数 `topicId`，只对该话题可见楼层追加纯文字注记，不读取私信、隐藏或已删除楼层 |
 
@@ -48,6 +49,16 @@ Shuiyuan.register({
 `postMenuAction` 只在打开菜单后运行，目前仅允许 `viewRaw`。脚本不能指定 URL、替换目标帖子编号或注册点击回调；同一操作只显示一个入口。停用功能或整个插件后，已打开菜单中的入口也会移除；脚本失败不影响原菜单。已删除或隐藏的楼层不提供该入口。
 
 点击后由 App 使用当前账号向 `/posts/{postId}.json` 请求 `raw`，是否可读由服务端决定，不要求拥有编辑权限。独立面板以可选择的纯文本展示并支持复制全部，保留原始空白，不执行 HTML、不用 `cooked` 替代、不把原文交给 JS，也不持久保存。未点击时不会预取原文；读取失败显示提示，可手动重试。
+
+## 手动统计被贴表情
+
+可在「本地插件」独立安装[被贴表情统计](../assets/plugins/received-retort-stats.js)。在自己的资料页点统计按钮才开始读取：每批最多 30 条发言，可按需继续；结果只留在当前面板。按楼层和表情累计其他用户的 Retort 次数，不把点赞或单层是否有表情混进统计。
+
+接口和计数口径参考水源 [110 楼的脚本](https://shuiyuan.sjtu.edu.cn/t/202121/110)及[132 楼的修正](https://shuiyuan.sjtu.edu.cn/t/202121/132)，不执行原脚本。脚本只返回固定菜单操作，收不到发言、账号凭据或网络结果。
+
+## 发帖签名档
+
+可独立安装[发帖签名档](../assets/plugins/shuiyuan-post-signature.js)，仅从此插件卡片进入原生富文本编辑页，为当前账号填写并开启，保存为 Markdown。参考[水源网页签名脚本](https://shuiyuan.sjtu.edu.cn/t/232413/1)：发送公开新话题或回复时，App 把签名以分隔线附在 Markdown 正文后。关闭插件立即停止追加，不影响已发内容、旧帖编辑、私信或草稿。不将签名或正文交给 JS。
 
 ## 执行边界
 

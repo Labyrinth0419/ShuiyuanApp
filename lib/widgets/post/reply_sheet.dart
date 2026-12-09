@@ -9,6 +9,7 @@ import '../markdown_editor/composer_switch_fade.dart';
 import '../markdown_editor/markdown_editor.dart';
 import '../markdown_editor/rich_composer/rich_composer_editor.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/post_signature_provider.dart';
 import '../../models/topic.dart';
 import '../../models/draft.dart';
 import '../../plugins/plugins.dart';
@@ -620,7 +621,7 @@ class _ReplySheetState extends ConsumerState<ReplySheet> {
         // 回复模式：返回创建的 Post 对象
         final newPost = await DiscourseService().createReply(
           topicId: widget.topicId!,
-          raw: content,
+          raw: _isInPrivateMessageContext ? content : publicPostWithSignature(ref, content),
           replyToPostNumber: widget.replyToPost?.postNumber,
           draftKey: _draftController?.draftKey,
           onDraftSequence: (seq) => _draftController?.syncSequence(seq),
