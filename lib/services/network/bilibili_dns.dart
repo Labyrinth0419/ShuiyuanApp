@@ -37,15 +37,14 @@ Dio withBilibiliDns(Dio dio) {
 }
 
 class BilibiliDns {
-  BilibiliDns({HttpClient? dnsClient})
-    : _dns =
-          dnsClient ??
-          (HttpClient()
-            ..connectionTimeout = const Duration(seconds: 4)
-            ..findProxy = (_) => 'DIRECT');
+  BilibiliDns({HttpClient? dnsClient}) : _dns = dnsClient;
 
   static final instance = BilibiliDns();
-  final HttpClient _dns;
+  HttpClient? _dns;
+  // 普通站内请求也会装配适配器，不应因此提前创建 DoH 客户端。
+  HttpClient get _dnsClient => _dns ??= (HttpClient()
+    ..connectionTimeout = const Duration(seconds: 4)
+    ..findProxy = (_) => 'DIRECT');
   final _answers = <String, (DateTime, List<InternetAddress>)>{};
   final _inFlight = <String, Future<List<InternetAddress>>>{};
   Future<HttpServer>? _listener;
@@ -116,7 +115,7 @@ class BilibiliDns {
     });
     try {
       return await (() async {
-        final request = await _dns.getUrl(uri);
+        final request = await _dnsClient.getUrl(uri);
         request.followRedirects = false;
         request.headers.set(HttpHeaders.acceptHeader, 'application/dns-json');
         final response = await request.close();
@@ -184,7 +183,7 @@ class BilibiliDns {
   @visibleForTesting
   Future<void> close() async {
     await (await _listener)?.close(force: true);
-    _dns.close(force: true);
+    _dns?.close(force: true);
     _mediaClient.close(force: true);
   }
 
