@@ -23,6 +23,7 @@ import 'package:shuiyuanapp/widgets/bookmark/bookmarks_workspace_tab_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../storage/bookmark_hive_test_support.dart';
+import 'bookmark_card_finder.dart';
 
 Topic _bookmarkTopic({
   required int topicId,
@@ -173,7 +174,7 @@ Future<void> _pumpPage(WidgetTester tester) async {
 Finder _findBookmarkInList(String title) {
   return find.descendant(
     of: find.byType(BookmarksListContent),
-    matching: find.text(title),
+    matching: findBookmarkCard(title),
   );
 }
 
@@ -185,7 +186,7 @@ Finder _findWorkspaceTab(String title) {
 }
 
 void main() {
-  testWidgets('工作区会复用同一话题标签并在关闭后回到书签页', (tester) async {
+  testBookmarksWidgets('工作区会复用同一话题标签并在关闭后回到书签页', (tester) async {
     PlatformUtils.debugDesktopOverride = true;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
 
@@ -220,27 +221,28 @@ void main() {
     await _pumpPage(tester);
 
     expect(find.text('detail:1 active:true'), findsNothing);
-    expect(find.text('Alpha'), findsNWidgets(2));
+    expect(_findBookmarkInList('Alpha'), findsOneWidget);
+    expect(_findWorkspaceTab('Alpha'), findsOneWidget);
 
     await tester.tap(_findBookmarkInList('Alpha'));
     await _pumpPage(tester);
 
     expect(find.text('detail:1 active:true'), findsOneWidget);
     expect(_findWorkspaceTab('Alpha'), findsOneWidget);
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(_findBookmarkInList('Alpha'), findsNothing);
 
     await tester.tap(find.byIcon(Symbols.close_rounded));
     await _pumpPage(tester);
 
     expect(find.text('detail:1 active:true'), findsNothing);
     expect(_findWorkspaceTab('Alpha'), findsNothing);
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(_findBookmarkInList('Alpha'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
 
-  testWidgets('离开书签页时会清空工作区标签', (tester) async {
+  testBookmarksWidgets('离开书签页时会清空工作区标签', (tester) async {
     PlatformUtils.debugDesktopOverride = true;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
 
@@ -273,7 +275,7 @@ void main() {
 
     expect(_findWorkspaceTab('Alpha'), findsNothing);
     expect(find.text('detail:1 active:true'), findsNothing);
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(_findBookmarkInList('Alpha'), findsOneWidget);
 
     await tester.tap(_findBookmarkInList('Alpha'));
     await _pumpPage(tester);
@@ -288,10 +290,10 @@ void main() {
 
     expect(_findWorkspaceTab('Alpha'), findsNothing);
     expect(find.text('detail:1 active:true'), findsNothing);
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(_findBookmarkInList('Alpha'), findsOneWidget);
   });
 
-  testWidgets('打开书签话题时会把书签上下文传给工作区详情页', (tester) async {
+  testBookmarksWidgets('打开书签话题时会把书签上下文传给工作区详情页', (tester) async {
     PlatformUtils.debugDesktopOverride = true;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
 
@@ -334,7 +336,7 @@ void main() {
     expect(find.text('detail:1 bookmark:101 type:Post'), findsOneWidget);
   });
 
-  testWidgets('手机端标签页模式会显示数字方框并可打开切换器', (tester) async {
+  testBookmarksWidgets('手机端标签页模式会显示数字方框并可打开切换器', (tester) async {
     PlatformUtils.debugDesktopOverride = false;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -427,7 +429,7 @@ void main() {
     expect(find.text('已打开 1 个'), findsNothing);
   });
 
-  testWidgets('手机端工作区返回按钮会回到书签列表并保留已打开话题', (tester) async {
+  testBookmarksWidgets('手机端工作区返回按钮会回到书签列表并保留已打开话题', (tester) async {
     PlatformUtils.debugDesktopOverride = false;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -463,7 +465,7 @@ void main() {
     );
   });
 
-  testWidgets('手机端工作区关闭按钮会关闭当前标签页', (tester) async {
+  testBookmarksWidgets('手机端工作区关闭按钮会关闭当前标签页', (tester) async {
     PlatformUtils.debugDesktopOverride = false;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -493,7 +495,7 @@ void main() {
     expect(_findBookmarkInList('Alpha'), findsOneWidget);
   });
 
-  testWidgets('手机端重选底栏书签会回到书签列表', (tester) async {
+  testBookmarksWidgets('手机端重选底栏书签会回到书签列表', (tester) async {
     PlatformUtils.debugDesktopOverride = false;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
     addTearDown(() => tester.binding.setSurfaceSize(null));

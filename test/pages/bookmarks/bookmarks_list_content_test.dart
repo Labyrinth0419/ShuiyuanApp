@@ -12,6 +12,8 @@ import 'package:shuiyuanapp/utils/platform_utils.dart';
 import 'package:shuiyuanapp/widgets/bookmark/bookmarks_list_content.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bookmark_card_finder.dart';
+
 Topic _topic({required int id, required String title, String? bookmarkName}) {
   return Topic(
     id: id,
@@ -35,7 +37,7 @@ void main() {
     prefs = await SharedPreferences.getInstance();
   });
 
-  testWidgets('汇总条只统计非空名称并按数量降序展示', (tester) async {
+  testBookmarksWidgets('汇总条只统计非空名称并按数量降序展示', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -55,13 +57,14 @@ void main() {
       ),
     );
 
+    await tester.pumpAndSettle();
     expect(find.text('全部'), findsOneWidget);
     expect(find.text('codex (2)'), findsOneWidget);
     expect(find.text('beta (1)'), findsOneWidget);
     expect(find.text('未设置 (1)'), findsOneWidget);
   });
 
-  testWidgets('切换汇总项后只显示对应名称书签，切回全部恢复完整列表', (tester) async {
+  testBookmarksWidgets('切换汇总项后只显示对应名称书签，切回全部恢复完整列表', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -83,19 +86,19 @@ void main() {
     await tester.tap(find.text('codex (2)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Gamma'), findsOneWidget);
-    expect(find.text('Beta'), findsNothing);
+    expect(findBookmarkCard('Alpha'), findsOneWidget);
+    expect(findBookmarkCard('Gamma'), findsOneWidget);
+    expect(findBookmarkCard('Beta'), findsNothing);
 
     await tester.tap(find.text('全部'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Beta'), findsOneWidget);
-    expect(find.text('Gamma'), findsOneWidget);
+    expect(findBookmarkCard('Alpha'), findsOneWidget);
+    expect(findBookmarkCard('Beta'), findsOneWidget);
+    expect(findBookmarkCard('Gamma'), findsOneWidget);
   });
 
-  testWidgets('点击未设置后只显示未命名书签', (tester) async {
+  testBookmarksWidgets('点击未设置后只显示未命名书签', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -117,12 +120,12 @@ void main() {
     await tester.tap(find.text('未设置 (2)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No Name 1'), findsOneWidget);
-    expect(find.text('No Name 2'), findsOneWidget);
-    expect(find.text('Alpha'), findsNothing);
+    expect(findBookmarkCard('No Name 1'), findsOneWidget);
+    expect(findBookmarkCard('No Name 2'), findsOneWidget);
+    expect(findBookmarkCard('Alpha'), findsNothing);
   });
 
-  testWidgets('隐藏汇总条再恢复后保留之前的筛选状态', (tester) async {
+  testBookmarksWidgets('隐藏汇总条再恢复后保留之前的筛选状态', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -151,20 +154,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('codex (2)'), findsNothing);
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Gamma'), findsOneWidget);
-    expect(find.text('Beta'), findsNothing);
+    expect(findBookmarkCard('Alpha'), findsOneWidget);
+    expect(findBookmarkCard('Gamma'), findsOneWidget);
+    expect(findBookmarkCard('Beta'), findsNothing);
 
     state.showSummaryBar();
     await tester.pumpAndSettle();
 
     expect(find.text('codex (2)'), findsOneWidget);
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Gamma'), findsOneWidget);
-    expect(find.text('Beta'), findsNothing);
+    expect(findBookmarkCard('Alpha'), findsOneWidget);
+    expect(findBookmarkCard('Gamma'), findsOneWidget);
+    expect(findBookmarkCard('Beta'), findsNothing);
   });
 
-  testWidgets('桌面端可以拖动横向滚动顶部书签标签', (tester) async {
+  testBookmarksWidgets('桌面端可以拖动横向滚动顶部书签标签', (tester) async {
     PlatformUtils.debugDesktopOverride = true;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
 
@@ -208,7 +211,7 @@ void main() {
     expect(summaryScrollable.position.pixels, greaterThan(0));
   });
 
-  testWidgets('桌面端滚轮会横向滚动顶部书签标签且不改选中项', (tester) async {
+  testBookmarksWidgets('桌面端滚轮会横向滚动顶部书签标签且不改选中项', (tester) async {
     PlatformUtils.debugDesktopOverride = true;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
 
@@ -268,7 +271,7 @@ void main() {
     expect(state._scrollController.offset, 0);
   });
 
-  testWidgets('手机端左右滑动标签下方内容会切换当前筛选项', (tester) async {
+  testBookmarksWidgets('手机端左右滑动标签下方内容会切换当前筛选项', (tester) async {
     PlatformUtils.debugDesktopOverride = false;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
 
@@ -304,34 +307,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(state._selectedBookmarkName, 'codex');
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Gamma'), findsOneWidget);
-    expect(find.text('Beta'), findsNothing);
+    expect(findBookmarkCard('Alpha'), findsOneWidget);
+    expect(findBookmarkCard('Gamma'), findsOneWidget);
+    expect(findBookmarkCard('Beta'), findsNothing);
 
     await tester.drag(swipeRegion, const Offset(-320, 0));
     await tester.pumpAndSettle();
 
     expect(state._selectedBookmarkName, 'beta');
-    expect(find.text('Beta'), findsOneWidget);
-    expect(find.text('Alpha'), findsNothing);
+    expect(findBookmarkCard('Beta'), findsOneWidget);
+    expect(findBookmarkCard('Alpha'), findsNothing);
 
     await tester.drag(swipeRegion, const Offset(320, 0));
     await tester.pumpAndSettle();
 
     expect(state._selectedBookmarkName, 'codex');
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Gamma'), findsOneWidget);
+    expect(findBookmarkCard('Alpha'), findsOneWidget);
+    expect(findBookmarkCard('Gamma'), findsOneWidget);
 
     await tester.drag(swipeRegion, const Offset(320, 0));
     await tester.pumpAndSettle();
 
     expect(state._selectedBookmarkName, isNull);
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Beta'), findsOneWidget);
-    expect(find.text('Gamma'), findsOneWidget);
+    expect(findBookmarkCard('Alpha'), findsOneWidget);
+    expect(findBookmarkCard('Beta'), findsOneWidget);
+    expect(findBookmarkCard('Gamma'), findsOneWidget);
   });
 
-  testWidgets('手机端左右拖动顶部名称标签只滚动标签条不切换筛选项', (tester) async {
+  testBookmarksWidgets('手机端左右拖动顶部名称标签只滚动标签条不切换筛选项', (tester) async {
     PlatformUtils.debugDesktopOverride = false;
     addTearDown(() => PlatformUtils.debugDesktopOverride = null);
     addTearDown(() => tester.binding.setSurfaceSize(null));
