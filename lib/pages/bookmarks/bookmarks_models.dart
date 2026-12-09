@@ -22,7 +22,7 @@ int _normalizeBookmarkRequestLimit(int requestLimit) {
 }
 
 int? resolveBookmarkScrollToPostNumber(Topic topic) {
-  return topic.bookmarkedPostNumber ?? topic.lastReadPostNumber;
+  return topic.bookmarkedPostNumber ?? topic.firstUnreadPostNumber;
 }
 
 class BookmarkNameSummary {

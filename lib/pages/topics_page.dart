@@ -2616,7 +2616,7 @@ class _TopicListState extends ConsumerState<_TopicList>
         builder: (_) => TopicDetailPage(
           topicId: topic.id,
           initialTitle: topic.title,
-          scrollToPostNumber: topic.lastReadPostNumber,
+          scrollToPostNumber: topic.firstUnreadPostNumber,
         ),
       ),
     );
@@ -2731,7 +2731,7 @@ class _TopicListState extends ConsumerState<_TopicList>
           .select(
             topicId: topic.id,
             initialTitle: topic.title,
-            scrollToPostNumber: topic.lastReadPostNumber,
+            scrollToPostNumber: topic.firstUnreadPostNumber,
           );
       return;
     }
@@ -2741,7 +2741,7 @@ class _TopicListState extends ConsumerState<_TopicList>
         builder: (_) => TopicDetailPage(
           topicId: topic.id,
           initialTitle: topic.title,
-          scrollToPostNumber: topic.lastReadPostNumber,
+          scrollToPostNumber: topic.firstUnreadPostNumber,
           autoSwitchToMasterDetail: true,
         ),
       ),

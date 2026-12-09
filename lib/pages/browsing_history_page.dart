@@ -104,7 +104,7 @@ class _BrowsingHistoryPageState extends ConsumerState<BrowsingHistoryPage> {
       ref.read(selectedHistoryPaneProvider.notifier).select(
             topicId: topic.id,
             initialTitle: topic.title,
-            scrollToPostNumber: topic.lastReadPostNumber,
+            scrollToPostNumber: topic.firstUnreadPostNumber,
           );
       return;
     }
@@ -113,7 +113,7 @@ class _BrowsingHistoryPageState extends ConsumerState<BrowsingHistoryPage> {
       MaterialPageRoute(
         builder: (_) => TopicDetailPage(
           topicId: topic.id,
-          scrollToPostNumber: topic.lastReadPostNumber,
+          scrollToPostNumber: topic.firstUnreadPostNumber,
         ),
       ),
     );

@@ -314,7 +314,7 @@ class _PrivateMessageTabViewState extends ConsumerState<_PrivateMessageTabView>
       ref.read(selectedMessageProvider.notifier).select(
             topicId: topic.id,
             initialTitle: topic.title,
-            scrollToPostNumber: topic.lastReadPostNumber,
+            scrollToPostNumber: topic.firstUnreadPostNumber,
           );
       return;
     }
@@ -323,7 +323,7 @@ class _PrivateMessageTabViewState extends ConsumerState<_PrivateMessageTabView>
       MaterialPageRoute(
         builder: (_) => TopicDetailPage(
           topicId: topic.id,
-          scrollToPostNumber: topic.lastReadPostNumber,
+          scrollToPostNumber: topic.firstUnreadPostNumber,
         ),
       ),
     );

@@ -84,7 +84,7 @@ class _MyTopicsPageState extends ConsumerState<MyTopicsPage> {
       ref.read(selectedMyTopicsPaneProvider.notifier).select(
             topicId: topic.id,
             initialTitle: topic.title,
-            scrollToPostNumber: topic.lastReadPostNumber,
+            scrollToPostNumber: topic.firstUnreadPostNumber,
           );
       return;
     }
@@ -93,7 +93,7 @@ class _MyTopicsPageState extends ConsumerState<MyTopicsPage> {
       MaterialPageRoute(
         builder: (_) => TopicDetailPage(
           topicId: topic.id,
-          scrollToPostNumber: topic.lastReadPostNumber,
+          scrollToPostNumber: topic.firstUnreadPostNumber,
         ),
       ),
     );

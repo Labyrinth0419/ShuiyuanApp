@@ -416,6 +416,16 @@ class Topic {
     this.isPostVoting = false,
   });
 
+  /// 列表打开话题时跳到首条未读；全部已读时停在末楼。
+  int? get firstUnreadPostNumber {
+    final lastRead = lastReadPostNumber;
+    if (lastRead == null || lastRead <= 0) return null;
+    final next = lastRead + 1;
+    if (highestPostNumber > 0) return next.clamp(1, highestPostNumber);
+    // 回复总数可能因删帖少于楼层号，不能拿较小的总数回退已读位置。
+    return postsCount >= lastRead ? next.clamp(1, postsCount) : next;
+  }
+
   Topic copyWith({
     bool? unseen,
     int? unread,

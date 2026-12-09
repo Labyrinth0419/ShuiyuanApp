@@ -458,7 +458,7 @@ class _CategoryTopicsPageState extends ConsumerState<CategoryTopicsPage> {
       ref.read(_paneProvider.notifier).select(
             topicId: topic.id,
             initialTitle: topic.title,
-            scrollToPostNumber: topic.lastReadPostNumber,
+            scrollToPostNumber: topic.firstUnreadPostNumber,
           );
       return;
     }
@@ -467,7 +467,7 @@ class _CategoryTopicsPageState extends ConsumerState<CategoryTopicsPage> {
         builder: (_) => TopicDetailPage(
           topicId: topic.id,
           initialTitle: topic.title,
-          scrollToPostNumber: topic.lastReadPostNumber,
+          scrollToPostNumber: topic.firstUnreadPostNumber,
         ),
       ),
     );

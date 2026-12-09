@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:app_icons/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,21 +8,80 @@ import '../../../l10n/s.dart';
 import '../../../models/category.dart';
 import '../../../models/topic.dart';
 import '../../../providers/category_provider.dart';
+import '../../../providers/core_providers.dart';
 import '../../../providers/preferences_provider.dart';
 import '../../../providers/selected_topic_provider.dart';
 import '../../../utils/number_utils.dart';
 import '../../../utils/time_utils.dart';
 import '../../../widgets/common/category_tags_line.dart';
+import '../../../widgets/common/emoji_text.dart';
 import '../../../widgets/common/icon_glyph_span.dart';
 import '../../../widgets/common/smart_avatar.dart';
 import '../../category_topics_page.dart';
 import '../topic_detail_page.dart';
 
+const _suggestedLimit = 5;
+
+// 只在帖尾建议话题可见且未读不足时读取，不影响首页「未读」列表。
+final suggestedUnreadTopicsProvider = FutureProvider.autoDispose
+    .family<List<Topic>, int>((ref, topicId) async {
+      final userId = ref.watch(
+        currentUserProvider.select((user) => user.asData?.value?.id),
+      );
+      if (userId == null) return const [];
+      final response = await ref
+          .watch(discourseServiceProvider)
+          .getUnreadTopics();
+      return response.topics.where((topic) => topic.id != topicId).toList();
+    }, retry: (_, _) => null);
+
+int _unreadReplies(Topic topic) => math.max(topic.unread, topic.newPosts);
+
+List<Topic> _rankSuggestions(
+  List<Topic> suggested,
+  List<Topic> extra,
+  int currentId,
+) {
+  final unreadById = {for (final topic in extra) topic.id: topic};
+  final used = {currentId};
+  final unread = <Topic>[];
+  final unseen = <Topic>[];
+  final rest = <Topic>[];
+  for (final topic in suggested) {
+    if (!used.add(topic.id)) continue;
+    final match = unreadById[topic.id];
+    if (_unreadReplies(topic) > 0 || match != null) {
+      unread.add(
+        match == null
+            ? topic
+            : topic.copyWith(
+                unseen: false,
+                unread: math.max(1, _unreadReplies(match)),
+                lastReadPostNumber: match.lastReadPostNumber,
+                highestPostNumber: match.highestPostNumber > 0
+                    ? match.highestPostNumber
+                    : null,
+              ),
+      );
+    } else {
+      (topic.unseen ? unseen : rest).add(topic);
+    }
+  }
+  for (final topic in extra) {
+    if (unread.length >= _suggestedLimit) break;
+    if (!used.add(topic.id)) continue;
+    unread.add(
+      topic.copyWith(unseen: false, unread: math.max(1, _unreadReplies(topic))),
+    );
+  }
+  return [...unread, ...unseen, ...rest].take(_suggestedLimit).toList();
+}
+
 /// 帖子流末尾的推荐区(对齐网页版 more-topics)
 ///
 /// 两组数据来自话题详情响应:related = discourse-ai 语义相关的「相关话题」,
 /// suggested = 服务端 TopicQuery 的「建议话题」。两组都有时用分页签切换
-/// (对齐官方 tab 注册顺序,相关话题在前);只有一组时直接显示该组标题。
+/// 建议话题默认在前，按有未读回复、未打开、其他分组，未读不足时补位。
 ///
 /// 顶部不画分隔线:上方最后一个帖子自带底部分隔线,再画一条就是双线。
 ///
@@ -35,8 +96,7 @@ class MoreTopicsSection extends ConsumerStatefulWidget {
 }
 
 class _MoreTopicsSectionState extends ConsumerState<MoreTopicsSection> {
-  /// null = 跟随数据自动选(相关话题优先);非 null = 用户手动切过
-  bool? _preferRelated;
+  bool _preferRelated = false;
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +115,18 @@ class _MoreTopicsSectionState extends ConsumerState<MoreTopicsSection> {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final hasTabs = related.isNotEmpty && suggested.isNotEmpty;
-    final showRelated = related.isNotEmpty && (_preferRelated ?? true);
-    final topics = showRelated ? related : suggested;
+    final showRelated =
+        related.isNotEmpty && (_preferRelated || suggested.isEmpty);
+    final unreadIds = {
+      for (final topic in suggested)
+        if (topic.id != detail.id && _unreadReplies(topic) > 0) topic.id,
+    };
+    final extra = !showRelated && unreadIds.length < _suggestedLimit
+        ? ref.watch(suggestedUnreadTopicsProvider(detail.id)).asData?.value
+        : null;
+    final topics = showRelated
+        ? related
+        : _rankSuggestions(suggested, extra ?? const [], detail.id);
     final categoryMap = ref.watch(categoryMapProvider).value;
 
     return Column(
@@ -68,16 +138,16 @@ class _MoreTopicsSectionState extends ConsumerState<MoreTopicsSection> {
               ? Row(
                   children: [
                     _MoreTopicsTab(
+                      label: l10n.topicDetail_suggestedTopics,
+                      selected: !showRelated,
+                      onTap: () => setState(() => _preferRelated = false),
+                    ),
+                    const SizedBox(width: 8),
+                    _MoreTopicsTab(
                       label: l10n.topicDetail_relatedTopics,
                       icon: Symbols.auto_awesome_rounded,
                       selected: showRelated,
                       onTap: () => setState(() => _preferRelated = true),
-                    ),
-                    const SizedBox(width: 8),
-                    _MoreTopicsTab(
-                      label: l10n.topicDetail_suggestedTopics,
-                      selected: !showRelated,
-                      onTap: () => setState(() => _preferRelated = false),
                     ),
                   ],
                 )
@@ -106,6 +176,7 @@ class _MoreTopicsSectionState extends ConsumerState<MoreTopicsSection> {
           _MoreTopicTile(
             topic: topic,
             category: categoryMap?[int.tryParse(topic.categoryId)],
+            unreadReplies: showRelated ? 0 : _unreadReplies(topic),
             // 平行视界面板内=压当前栈(与正文内链同语义);
             // 全屏话题页=照旧全屏 push。
             onTap: () {
@@ -113,6 +184,7 @@ class _MoreTopicsSectionState extends ConsumerState<MoreTopicsSection> {
                 context,
                 topicId: topic.id,
                 initialTitle: topic.title,
+                scrollToPostNumber: topic.firstUnreadPostNumber,
               )) {
                 return;
               }
@@ -121,6 +193,7 @@ class _MoreTopicsSectionState extends ConsumerState<MoreTopicsSection> {
                   builder: (_) => TopicDetailPage(
                     topicId: topic.id,
                     initialTitle: topic.title,
+                    scrollToPostNumber: topic.firstUnreadPostNumber,
                   ),
                 ),
               );
@@ -244,11 +317,13 @@ class _MoreTopicTile extends StatelessWidget {
   const _MoreTopicTile({
     required this.topic,
     required this.category,
+    required this.unreadReplies,
     required this.onTap,
   });
 
   final Topic topic;
   final Category? category;
+  final int unreadReplies;
   final VoidCallback onTap;
 
   @override
@@ -260,14 +335,28 @@ class _MoreTopicTile extends StatelessWidget {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          topic.title,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w500,
-            height: 1.35,
-          ),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+        Row(
+          children: [
+            Flexible(
+              child: EmojiText(
+                topic.title,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                  height: 1.35,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (unreadReplies > 0) ...[
+              const SizedBox(width: 6),
+              Badge(
+                backgroundColor: theme.colorScheme.primary,
+                textColor: theme.colorScheme.onPrimary,
+                label: Text(NumberUtils.formatCount(unreadReplies)),
+              ),
+            ],
+          ],
         ),
         if (density.showExcerpt)
           Padding(
@@ -328,29 +417,35 @@ class _MoreTopicTile extends StatelessWidget {
 
     final rightSpans = <InlineSpan>[];
     if (density.replyCount > 0) {
-      rightSpans.add(iconGlyphSpan(
-        context,
-        Symbols.chat_bubble_rounded,
-        size: 12,
-        color: metaColor,
-        gap: 3,
-        textStyle: rightStyle,
-      ));
-      rightSpans.add(TextSpan(
-        text: NumberUtils.formatCount(density.replyCount),
-        style: rightStyle,
-      ));
+      rightSpans.add(
+        iconGlyphSpan(
+          context,
+          Symbols.chat_bubble_rounded,
+          size: 12,
+          color: metaColor,
+          gap: 3,
+          textStyle: rightStyle,
+        ),
+      );
+      rightSpans.add(
+        TextSpan(
+          text: NumberUtils.formatCount(density.replyCount),
+          style: rightStyle,
+        ),
+      );
     }
     if (density.showTime) {
       if (rightSpans.isNotEmpty) {
         rightSpans.add(TextSpan(text: ' · ', style: rightStyle));
       }
-      rightSpans.add(TextSpan(
-        text: TimeUtils.formatRelativeTime(
-          topic.lastPostedAt ?? topic.createdAt,
+      rightSpans.add(
+        TextSpan(
+          text: TimeUtils.formatRelativeTime(
+            topic.lastPostedAt ?? topic.createdAt,
+          ),
+          style: rightStyle,
         ),
-        style: rightStyle,
-      ));
+      );
     }
 
     return Row(
