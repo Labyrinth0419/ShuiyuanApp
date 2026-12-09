@@ -51,8 +51,15 @@ void main() {
   testWidgets('debug 按钮:合成 → recorded 态 → 发送返回文件路径',
       (tester) async {
     expect(kDebugMode, isTrue, reason: '测试环境即 debug');
-    PathProviderPlatform.instance =
-        _FakePathProvider(Directory.systemTemp.path);
+    final oldPathProvider = PathProviderPlatform.instance;
+    final directory = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('voice-sample-test-'),
+    ))!;
+    PathProviderPlatform.instance = _FakePathProvider(directory.path);
+    addTearDown(() async {
+      PathProviderPlatform.instance = oldPathProvider;
+      await directory.delete(recursive: true);
+    });
 
     String? sent;
     // 录音面板走统一入口 showAppBottomSheet(为拿到预测返回手势),该入口
@@ -80,13 +87,11 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('生成测试音频(debug)'), findsOneWidget);
-    // runAsync:合成写文件是真实 IO
-    await tester.runAsync(() async {
-      await tester.tap(find.text('生成测试音频(debug)'));
-      await tester.pump();
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
+    final button = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, '生成测试音频(debug)'),
+    );
+    // 同步等待按钮启动的真实文件写入和转码，不能用固定的等待时间。
+    await tester.runAsync(button.onPressed! as Future<void> Function());
     await tester.pumpAndSettle();
 
     expect(find.text('发送'), findsOneWidget, reason: '进入 recorded 态');
@@ -94,5 +99,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, isNotNull);
     expect(sent, contains('voice_debug_'));
+    expect(await tester.runAsync(() => File(sent!).exists()), isTrue);
   });
 }
