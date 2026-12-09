@@ -94,6 +94,10 @@ Future<void> _releasePrepare(List<String> args) async {
           '--no-fatal-infos',
           '--no-fatal-warnings',
         ],
+        // 构建缓存、独立 DevTools 工程和 vendored 示例不属于 App 发布。
+        'lib',
+        'test',
+        'tool',
       ],
     );
   }
