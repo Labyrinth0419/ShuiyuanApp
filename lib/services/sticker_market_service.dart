@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/sticker.dart';
 import 'app_logger.dart';
+import 'topic_sticker_import.dart';
 
 /// 顶层函数，供 compute() 在后台 Isolate 中解析分组详情
 StickerGroupDetail _parseGroupDetail(Map<String, dynamic> data) {
@@ -111,6 +112,11 @@ class StickerMarketService {
 
   /// 获取分组详情
   Future<StickerGroupDetail> getGroupDetail(String groupId) async {
+    if (groupId.startsWith(importedStickerPrefix)) {
+      final local = _prefs.getString('sticker_import_$groupId');
+      if (local == null) throw StateError('本地表情包不存在');
+      return StickerGroupDetail.fromJson(jsonDecode(local) as Map<String, dynamic>, imported: true);
+    }
     // 市场分组 id 通常已经包含 `group-` 前缀，不能再次拼接成
     // `group-group-*.json`；兼容仍使用裸 id 的旧数据。
     final groupFileName = groupId.startsWith('group-')
@@ -163,11 +169,29 @@ class StickerMarketService {
     await cacheSubscribedGroupMeta(group);
   }
 
+  /// 导入快照与市场缓存独立，换市场源不会清掉用户收藏。
+  Future<void> saveImportedGroup(StickerGroupDetail detail) async {
+    final saved = await _prefs.setString('sticker_import_${detail.id}', jsonEncode({
+      'id': detail.id, 'name': detail.name, 'icon': detail.icon,
+      'emojis': detail.emojis.map((item) => item.toJson()).toList(),
+    }));
+    if (!saved) throw StateError('未能保存表情包');
+    await subscribe(StickerGroup(id: detail.id, name: detail.name, icon: detail.icon,
+      order: 0, emojiCount: detail.emojis.length, isArchived: false));
+  }
+
   /// 取消订阅，连带清掉元信息缓存
   Future<void> unsubscribe(String groupId) async {
     final ids = getSubscribedGroupIds();
     ids.remove(groupId);
     await _prefs.setStringList(_subscribedKey, ids);
+    if (groupId.startsWith(importedStickerPrefix)) {
+      await _prefs.remove('sticker_import_$groupId');
+      await _prefs.setStringList(_recentStickersKey, [
+        for (final item in getRecentStickers())
+          if (item.groupId != groupId) jsonEncode(item.toJson()),
+      ]);
+    }
     final metaById = _readSubscribedMeta();
     if (metaById.remove(groupId) != null) {
       await _writeSubscribedMeta(metaById);
@@ -227,7 +251,9 @@ class StickerMarketService {
     return raw
         .map((s) {
           try {
-            return StickerItem.fromJson(json.decode(s) as Map<String, dynamic>);
+            final data = json.decode(s) as Map<String, dynamic>;
+            return StickerItem.fromJson(data, allowOriginalMarkdown:
+                (data['groupId'] as String?)?.startsWith(importedStickerPrefix) == true);
           } catch (_) {
             return null;
           }

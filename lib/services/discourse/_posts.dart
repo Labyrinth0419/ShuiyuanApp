@@ -157,6 +157,20 @@ mixin _PostsMixin on _DiscourseServiceBase {
     return Post.fromJson(data);
   }
 
+  /// 仅在用户指定楼层时读取实际图片与原始 Markdown，不上报访问。
+  Future<({String raw, String cooked})> getStickerPackPost(int topicId, int postNumber) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/posts/by_number/$topicId/$postNumber.json',
+      queryParameters: const {'include_raw': 'true'},
+    );
+    final data = response.data!;
+    if (data['topic_id'] != topicId || data['post_number'] != postNumber ||
+        data['hidden'] == true || data['deleted_at'] != null) {
+      throw StateError('指定楼层不可用');
+    }
+    return (raw: data['raw'] as String? ?? '', cooked: data['cooked'] as String? ?? '');
+  }
+
   /// 获取帖子所有层级回复的 ID 列表（递归查询）
   Future<List<int>> getPostReplyIds(int postId) async {
     final response = await _dio.get('/posts/$postId/reply-ids.json');

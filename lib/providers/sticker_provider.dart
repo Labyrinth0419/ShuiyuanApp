@@ -368,6 +368,11 @@ class SubscribedStickerGroupsNotifier
     state = _service.getSubscribedGroups();
   }
 
+  Future<void> saveImportedGroup(StickerGroupDetail detail) async {
+    await _service.saveImportedGroup(detail);
+    state = _service.getSubscribedGroups();
+  }
+
   Future<void> unsubscribe(String groupId) async {
     await _service.unsubscribe(groupId);
     state = _service.getSubscribedGroups();

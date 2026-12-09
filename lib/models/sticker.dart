@@ -89,6 +89,7 @@ class StickerItem {
   final int width;
   final int height;
   final String groupId;
+  final String? originalMarkdown;
 
   const StickerItem({
     required this.id,
@@ -97,9 +98,10 @@ class StickerItem {
     required this.width,
     required this.height,
     required this.groupId,
+    this.originalMarkdown,
   });
 
-  factory StickerItem.fromJson(Map<String, dynamic> json) {
+  factory StickerItem.fromJson(Map<String, dynamic> json, {bool allowOriginalMarkdown = false}) {
     return StickerItem(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
@@ -107,6 +109,7 @@ class StickerItem {
       width: json['width'] as int? ?? 0,
       height: json['height'] as int? ?? 0,
       groupId: json['groupId'] as String? ?? '',
+      originalMarkdown: allowOriginalMarkdown ? json['originalMarkdown'] as String? : null,
     );
   }
 
@@ -117,10 +120,11 @@ class StickerItem {
     'width': width,
     'height': height,
     'groupId': groupId,
+    if (originalMarkdown != null) 'originalMarkdown': originalMarkdown,
   };
 
   /// 转换为 Markdown 图片格式
-  String toMarkdown() => '![$name|${width}x$height,30%]($url)';
+  String toMarkdown() => originalMarkdown ?? '![$name|${width}x$height,30%]($url)';
 }
 
 /// 表情包分组详情（包含所有表情）
@@ -137,14 +141,14 @@ class StickerGroupDetail {
     required this.emojis,
   });
 
-  factory StickerGroupDetail.fromJson(Map<String, dynamic> json) {
+  factory StickerGroupDetail.fromJson(Map<String, dynamic> json, {bool imported = false}) {
     return StickerGroupDetail(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       icon: json['icon'] as String? ?? '',
       emojis:
           (json['emojis'] as List<dynamic>?)
-              ?.map((e) => StickerItem.fromJson(e as Map<String, dynamic>))
+              ?.map((e) => StickerItem.fromJson(e as Map<String, dynamic>, allowOriginalMarkdown: imported))
               .toList() ??
           [],
     );

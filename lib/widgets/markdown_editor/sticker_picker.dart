@@ -9,6 +9,7 @@ import '../../models/sticker.dart';
 import '../../providers/sticker_provider.dart';
 import '../../services/discourse_cache_manager.dart';
 import '../../services/sticker_thumbnail_provider.dart';
+import '../../services/topic_sticker_import.dart';
 import '../../utils/dialog_utils.dart';
 import '../../utils/error_utils.dart';
 import '../common/app_bottom_sheet.dart';
@@ -16,6 +17,7 @@ import '../common/cached_image.dart';
 import '../common/error_view.dart';
 import 'package:m3e_ui/m3e_ui.dart';
 import 'sticker_market_sheet.dart';
+import 'topic_sticker_import_dialog.dart';
 import '../../../../../l10n/s.dart';
 
 /// 表情包选择器
@@ -122,6 +124,28 @@ class _StickerPickerState extends ConsumerState<StickerPicker>
       bodyBuilder: (context, scrollController) =>
           StickerMarketSheet(scrollController: scrollController),
     );
+  }
+
+  void _openPostImport() {
+    widget.onDismissRequested?.call();
+    showAppDialog<void>(context: context, builder: (_) => const TopicStickerImportDialog());
+  }
+
+  Future<void> _removeImported(StickerGroup group) async {
+    final l10n = context.l10n;
+    final confirmed = await showAppDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(l10n.common_remove), content: Text(group.name),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.common_cancel)),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.common_remove)),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    await ref.read(subscribedStickerGroupsProvider.notifier).unsubscribe(group.id);
+    if (!mounted) return;
+    setState(() => _recentSnapshot = _recentSnapshot?.where((item) => item.groupId != group.id).toList());
+    ref.invalidate(stickerGroupDetailProvider(group.id));
+    ref.invalidate(recentStickersProvider);
   }
 
   void _onStickerTap(StickerItem sticker) {
@@ -283,11 +307,11 @@ class _StickerPickerState extends ConsumerState<StickerPicker>
             style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
-          FilledButton.tonalIcon(
-            onPressed: _openMarket,
-            icon: const Icon(Symbols.add_rounded, size: 18),
-            label: Text(S.current.sticker_addFromMarket),
-          ),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+            FilledButton.tonalIcon(onPressed: _openMarket,
+              icon: const Icon(Symbols.add_rounded, size: 18), label: Text(S.current.sticker_addFromMarket)),
+            TextButton(onPressed: _openPostImport, child: Text(S.current.sticker_importFromPost)),
+          ]),
         ],
       ),
     );
@@ -430,6 +454,11 @@ class _StickerPickerState extends ConsumerState<StickerPicker>
             color: theme.colorScheme.outlineVariant,
           ),
           IconButton(
+            icon: const Icon(Symbols.link_rounded, size: 20),
+            visualDensity: compact ? VisualDensity.compact : null,
+            onPressed: _openPostImport, tooltip: S.current.sticker_importFromPost,
+          ),
+          IconButton(
             icon: Icon(
               Symbols.add_circle_rounded,
               size: 20,
@@ -505,7 +534,8 @@ class _StickerPickerState extends ConsumerState<StickerPicker>
     for (final group in groups) {
       slivers.add(
         SliverToBoxAdapter(
-          child: _buildSectionHeader(group.name, _groupKeys[keyIndex]),
+          child: _buildSectionHeader(group.name, _groupKeys[keyIndex],
+            onRemove: group.id.startsWith(importedStickerPrefix) ? () => _removeImported(group) : null),
         ),
       );
       slivers.add(
@@ -530,18 +560,16 @@ class _StickerPickerState extends ConsumerState<StickerPicker>
     return slivers;
   }
 
-  Widget _buildSectionHeader(String title, GlobalKey key) {
+  Widget _buildSectionHeader(String title, GlobalKey key, {VoidCallback? onRemove}) {
     return Padding(
       key: key,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
+      child: Row(children: [
+        Expanded(child: Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500,
+          color: Theme.of(context).colorScheme.onSurfaceVariant))),
+        if (onRemove != null) IconButton(onPressed: onRemove, tooltip: S.current.common_remove,
+          icon: const Icon(Symbols.close_rounded, size: 18), visualDensity: VisualDensity.compact),
+      ]),
     );
   }
 
