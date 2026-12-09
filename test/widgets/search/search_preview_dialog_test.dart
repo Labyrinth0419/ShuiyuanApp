@@ -9,9 +9,11 @@ import 'package:shuiyuanapp/providers/category_provider.dart';
 import 'package:shuiyuanapp/providers/theme_provider.dart';
 import 'package:shuiyuanapp/services/local_notification_service.dart';
 import 'package:shuiyuanapp/widgets/search/search_preview_dialog.dart';
+import 'package:shuiyuanapp/widgets/common/noto_emoji_glyph.dart';
+import 'package:shuiyuanapp/widgets/topic/topic_card_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-SearchPost _post() {
+SearchPost _post({String title = 'Search Topic Title :smile:'}) {
   return SearchPost(
     id: 1,
     username: 'tester',
@@ -23,7 +25,7 @@ SearchPost _post() {
     topic: SearchTopic(
       id: 10,
       slug: 'search-topic',
-      title: 'Search Topic Title',
+      title: title,
       postsCount: 20,
       views: 100,
       categoryId: 1,
@@ -35,6 +37,25 @@ SearchPost _post() {
 }
 
 void main() {
+  testWidgets('自绘搜索卡的标题保留表情占位', (tester) async {
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          home: const SizedBox.shrink(),
+        ),
+      ),
+    );
+    final layout = TopicCardLayout.obtainSearch(
+      identity: 'emoji-search-test',
+      post: _post(title: '标题 :anon_love:'),
+      width: 360,
+      theme: ThemeData(),
+      category: null,
+    );
+    expect(layout.titleEmojis, hasLength(1));
+  });
+
   testWidgets('搜索预览:一镜到底壳从锚点变形展开并收回', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -99,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
     final contentFinder = find.byKey(const ValueKey('search-preview-root'));
     expect(contentFinder, findsOneWidget);
-    expect(find.text('Search Topic Title'), findsOneWidget);
+    expect(find.byType(NotoEmojiGlyph), findsOneWidget);
     final settledShell = tester.getRect(shell);
     final contentRect = tester.getRect(contentFinder);
     expect(settledShell.height, closeTo(contentRect.height, 1));

@@ -8,6 +8,7 @@ import '../../utils/number_utils.dart';
 import '../../utils/platform_utils.dart';
 import '../../utils/responsive.dart';
 import '../common/category_tags_line.dart';
+import '../common/emoji_text.dart';
 import '../common/relative_time_text.dart';
 import '../common/smart_avatar.dart';
 import '../topic/painted_topic_card.dart';
@@ -156,7 +157,7 @@ class SearchPostCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: _buildTopicTitle(post, topic, theme, titleStyle),
+                    child: _buildTopicTitle(context, post, topic, theme, titleStyle),
                   ),
                   if (post.isAiGenerated || post.postNumber > 1)
                     const SizedBox(width: 6),
@@ -301,6 +302,7 @@ class SearchPostCard extends ConsumerWidget {
   }
 
   Widget _buildTopicTitle(
+    BuildContext context,
     SearchPost post,
     SearchTopic? topic,
     ThemeData theme,
@@ -312,6 +314,7 @@ class SearchPostCard extends ConsumerWidget {
     if (post.topicTitleHeadline != null &&
         post.topicTitleHeadline!.isNotEmpty) {
       return _buildHighlightedTitle(
+        context,
         post.topicTitleHeadline!,
         topic,
         theme,
@@ -320,7 +323,7 @@ class SearchPostCard extends ConsumerWidget {
     }
 
     if (!topic.closed && !topic.archived) {
-      return Text(
+      return EmojiText(
         topic.title,
         style: titleStyle,
         maxLines: 2,
@@ -333,7 +336,7 @@ class SearchPostCard extends ConsumerWidget {
         style: titleStyle,
         children: [
           ..._buildTitleStateIcons(topic, theme),
-          TextSpan(text: topic.title),
+          ...EmojiText.buildEmojiSpans(context, topic.title, titleStyle),
         ],
       ),
       maxLines: 2,
@@ -373,6 +376,7 @@ class SearchPostCard extends ConsumerWidget {
 
   /// 带状态图标的高亮标题
   Widget _buildHighlightedTitle(
+    BuildContext context,
     String headline,
     SearchTopic topic,
     ThemeData theme,
@@ -386,22 +390,18 @@ class SearchPostCard extends ConsumerWidget {
 
     if (matches.isEmpty) {
       final cleanText = headline.replaceAll(RegExp(r'<[^>]*>'), '');
-      spans.add(TextSpan(text: cleanText));
+      spans.addAll(EmojiText.buildEmojiSpans(context, cleanText, style));
     } else {
       int lastEnd = 0;
       for (final match in matches) {
         if (match.start > lastEnd) {
-          spans.add(
-            TextSpan(
-              text: headline
-                  .substring(lastEnd, match.start)
-                  .replaceAll(RegExp(r'<[^>]*>'), ''),
-            ),
-          );
+          spans.addAll(EmojiText.buildEmojiSpans(context, headline
+              .substring(lastEnd, match.start)
+              .replaceAll(RegExp(r'<[^>]*>'), ''), style));
         }
         spans.add(
           TextSpan(
-            text: match.group(1) ?? '',
+            children: EmojiText.buildEmojiSpans(context, match.group(1) ?? '', style),
             style: TextStyle(
               backgroundColor: theme.colorScheme.primaryContainer,
               color: theme.colorScheme.onPrimaryContainer,
@@ -412,13 +412,9 @@ class SearchPostCard extends ConsumerWidget {
         lastEnd = match.end;
       }
       if (lastEnd < headline.length) {
-        spans.add(
-          TextSpan(
-            text: headline
-                .substring(lastEnd)
-                .replaceAll(RegExp(r'<[^>]*>'), ''),
-          ),
-        );
+        spans.addAll(EmojiText.buildEmojiSpans(context, headline
+            .substring(lastEnd)
+            .replaceAll(RegExp(r'<[^>]*>'), ''), style));
       }
     }
 

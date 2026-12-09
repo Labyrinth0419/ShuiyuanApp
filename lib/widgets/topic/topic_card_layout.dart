@@ -8,6 +8,7 @@ import '../../models/category.dart';
 import '../../models/search_result.dart';
 import '../../models/topic.dart';
 import '../../models/topic_card_style.dart';
+import '../../services/emoji_handler.dart';
 import '../../utils/color_utils.dart';
 import '../../utils/noto_emoji.dart';
 import '../../utils/emoji_shortcodes.dart';
@@ -226,7 +227,6 @@ class TopicCardLayout {
       messageStyle: messageStyle,
       titleSegments: titleSegments,
       titleIconSpecs: titleIconSpecs,
-      parseTitleEmoji: true,
       emojiUrlOf: emojiUrlOf,
       isUnread: isUnread,
       isFullyRead: isFullyRead,
@@ -307,8 +307,7 @@ class TopicCardLayout {
         if (topic?.archived == true)
           (Symbols.archive_rounded, scheme.onSurfaceVariant),
       ],
-      parseTitleEmoji: false, // widget 版搜索卡不解析标题 emoji,对齐
-      emojiUrlOf: (_) => '',
+      emojiUrlOf: EmojiHandler().getEmojiUrl,
       isUnread: false,
       isFullyRead: false,
       unreadCount: 0,
@@ -429,7 +428,6 @@ class TopicCardLayout {
     required bool messageStyle,
     required List<(String, bool)> titleSegments,
     required List<(IconData, Color)> titleIconSpecs,
-    required bool parseTitleEmoji,
     required String Function(String name) emojiUrlOf,
     required bool isUnread,
     required bool isFullyRead,
@@ -630,13 +628,13 @@ class TopicCardLayout {
           height: 1.3,
           background: scheme.primaryContainer,
         ));
-        _addUnicodeText(tb, text);
-        tb.pop();
-      } else if (parseTitleEmoji && text.contains(':')) {
+      }
+      if (text.contains(':')) {
         emojiUrls.addAll(_addTextWithEmoji(tb, text, titleFontSize, emojiUrlOf));
       } else {
         _addUnicodeText(tb, text);
       }
+      if (highlighted) tb.pop();
     }
     // 普通卡标题右侧要让出未读槽位宽;私信卡主题行满宽
     final titleAvailW = messageStyle

@@ -11,6 +11,7 @@ import '../../utils/color_utils.dart';
 import '../../utils/dialog_utils.dart';
 import '../../utils/share_utils.dart';
 import '../../utils/number_utils.dart';
+import '../common/emoji_text.dart';
 import '../common/morphing_dialog_shell.dart';
 import '../common/relative_time_text.dart';
 import '../common/smart_avatar.dart';
@@ -226,7 +227,7 @@ class SearchPreviewDialog extends ConsumerWidget {
                 ),
               ),
             ),
-          TextSpan(text: topic.title),
+          ...EmojiText.buildEmojiSpans(context, topic.title, titleStyle),
         ],
       ),
       maxLines: 3,
