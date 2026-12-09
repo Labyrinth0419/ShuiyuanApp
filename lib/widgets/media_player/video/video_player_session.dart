@@ -23,7 +23,7 @@ class VideoPlayerSession {
     required this.controller,
   });
 
-  /// 已解析好的真实播放 URL(session 身份键)。
+  /// 稳定的源 URL（session 和播放进度的身份键，不保存临时签名地址）。
   final String url;
 
   final VideoPlayerController controller;
@@ -130,12 +130,14 @@ class VideoSessionRegistry {
   /// 以真实比例占位,初始化完成零布局变化。
   static final Map<String, double> knownAspectRatios = {};
 
+  static VideoPlayerSession? lookup(String url) => _sessions[url];
+
   /// 取得(或创建)[url] 的 session。调用方必须配对 retain()/release()。
-  static VideoPlayerSession obtain(String url, {String? mimeType}) {
+  static VideoPlayerSession obtain(String url, {String? mimeType, Uri? playbackUri}) {
     final existing = _sessions[url];
     if (existing != null) return existing;
     final controller = VideoPlayerController.networkUrl(
-      Uri.parse(url),
+      playbackUri ?? Uri.parse(url),
       formatHint: videoFormatHintFromMime(mimeType),
     );
     final session = VideoPlayerSession._(url: url, controller: controller);

@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../services/dynamic_content_suspension_service.dart';
 import '../../../services/media/playback_position_store.dart';
+import '../../../services/media/protected_video_source.dart';
 import '../../../services/navigation/app_route_observer.dart';
 import '../../common/anchor_guard_sliver.dart';
 import '../controls/media_controls_overlay.dart';
@@ -160,23 +161,30 @@ class _DiscourseVideoPlayerState extends State<DiscourseVideoPlayer>
   }
 
   Future<void> _initSession() async {
-    final session = VideoSessionRegistry.obtain(
-      widget.url,
-      mimeType: widget.mimeType,
-    );
-    session.retain();
-    _session = session;
-    session.controller.addListener(_onSessionTick);
-    session.fullscreenNotifier.addListener(_onFullscreenChanged);
-
-    if (session.isInitialized) {
-      // 命中现存 session(滚出滚回/全屏期间重建):直接可用
-      if (mounted) setState(() {});
-      _maybeApplyRealAspectRatio();
-      return;
-    }
-
+    final url = widget.url;
+    final source = Uri.tryParse(url);
+    final protected = source != null && ProtectedVideoSource.contains(source);
     try {
+      var session = VideoSessionRegistry.lookup(url);
+      if (session == null) {
+        final playbackUri = protected
+            ? await ProtectedVideoSource.instance.resolve(source)
+            : source;
+        if (!mounted) return;
+        session = VideoSessionRegistry.obtain(url, mimeType: widget.mimeType, playbackUri: playbackUri);
+      }
+      session.retain();
+      _session = session;
+      session.controller.addListener(_onSessionTick);
+      session.fullscreenNotifier.addListener(_onFullscreenChanged);
+
+      if (session.isInitialized) {
+        // 命中现存 session(滚出滚回/全屏期间重建):直接可用
+        setState(() {});
+        _maybeApplyRealAspectRatio();
+        return;
+      }
+
       await session.controller
           .initialize()
           .timeout(const Duration(seconds: 15));
@@ -193,13 +201,10 @@ class _DiscourseVideoPlayerState extends State<DiscourseVideoPlayer>
         unawaited(session.controller.play());
       }
     } catch (error) {
-      // 平台差异排查的关键线索:AVFoundation(iOS/macOS)对签名 URL、
-      // Content-Type、容器细节远比 ExoPlayer/mpv 挑剔,失败原因只在这里可见
-      debugPrint(
-        '[Video] 初始化失败 url=${widget.url} '
-        'mime=${widget.mimeType} error=$error',
-      );
-      if (mounted) setState(() => _error = error);
+      // 原生错误信息可能带临时签名地址，受保护视频不把它带到日志或 UI。
+      final displayError = protected ? StateError('受保护视频加载失败') : error;
+      debugPrint('[Video] 初始化失败 mime=${widget.mimeType} error=$displayError');
+      if (mounted) setState(() => _error = displayError);
       return;
     }
 
