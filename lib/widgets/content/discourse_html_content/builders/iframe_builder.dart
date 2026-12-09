@@ -17,6 +17,8 @@ import '../../../../services/embedded_browser_controller_pool.dart';
 import '../../../../services/dynamic_content_suspension_service.dart';
 import '../../../../services/webview_settings.dart';
 import '../../../../services/windows_webview_environment_service.dart';
+import '../../../../services/network/bilibili_webview_dns.dart';
+import '../../../common/bilibili_webview_dns_gate.dart';
 
 /// 是否需要交互遮罩（macOS 上 WebView 会捕获滚动事件）
 bool get _needsInteractionMask => !kIsWeb && Platform.isMacOS;
@@ -373,10 +375,8 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
           if (showWebView)
             Offstage(
               offstage: _routeOverlayed,
-              child: InAppWebView(
-                webViewEnvironment: deferWindowsWebView
-                    ? WindowsWebViewEnvironmentService.instance.environment
-                    : null,
+              child: _buildWithDns(attrs.fullUrl, (environment) => InAppWebView(
+                webViewEnvironment: environment,
                 initialUrlRequest: document == null
                     ? URLRequest(
                         url: WebUri(attrs.fullUrl),
@@ -483,7 +483,7 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
                   }
                   return NavigationActionPolicy.CANCEL;
                 },
-              ),
+              )),
             ),
           if (!showWebView)
             Positioned.fill(
@@ -517,12 +517,6 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
                   ),
                 ),
               ),
-            ),
-          // 加载指示器
-          if (showWebView && !_isLoaded && !_hasError)
-            Container(
-              color: theme.colorScheme.surfaceContainerHighest,
-              child: const Center(child: LoadingSpinner()),
             ),
           // 错误状态
           if (_hasError)
@@ -593,6 +587,23 @@ class _IframeWidgetState extends State<IframeWidget> with RouteAware {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: sizedContent,
     );
+  }
+
+  Widget _buildWithDns(String url, Widget Function(WebViewEnvironment?) buildBrowser) {
+    Widget withLoading(WebViewEnvironment? environment) => Stack(
+      fit: StackFit.expand,
+      children: [
+        buildBrowser(environment),
+        if (!_isLoaded && !_hasError)
+          ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: const Center(child: LoadingSpinner()),
+          ),
+      ],
+    );
+    return isBilibiliWebUrl(url)
+        ? BilibiliWebViewDnsGate(builder: withLoading)
+        : withLoading(WindowsWebViewEnvironmentService.instance.environment);
   }
 
   InAppWebViewSettings _buildSettings(IframeAttributes attrs) {

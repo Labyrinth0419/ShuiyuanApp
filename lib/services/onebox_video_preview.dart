@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'network/bilibili_dns.dart';
+
 typedef VideoPreviewKey = ({String provider, String id});
 typedef VideoPreview = ({String title, String? thumbnail});
 
 // 不能复用带水源 Cookie、Referer 和重定向拦截器的 DiscourseService。
-final _anonymous = Dio(
-  BaseOptions(
-    connectTimeout: const Duration(seconds: 4),
-    receiveTimeout: const Duration(seconds: 5),
+final _anonymous = withBilibiliDns(
+  Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 4),
+      receiveTimeout: const Duration(seconds: 5),
+    ),
   ),
 );
 

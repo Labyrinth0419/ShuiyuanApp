@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../constants.dart';
+import 'bilibili_dns.dart';
 import 'cookie/app_cookie_manager.dart';
 import 'cookie/cookie_jar_service.dart';
 import 'cookie/csrf_token_service.dart';
@@ -28,7 +29,7 @@ class DiscourseDio {
     bool enableCookies = true,
     bool enableNetworkLog = true,
   }) {
-    final dio = Dio(
+    final dio = withBilibiliDns(Dio(
       BaseOptions(
         baseUrl: baseUrl ?? AppConstants.baseUrl,
         connectTimeout: connectTimeout,
@@ -40,7 +41,7 @@ class DiscourseDio {
         validateStatus: (status) =>
             status != null && status >= 200 && status < 400,
       ),
-    );
+    ));
 
     // 大响应(>50KB)的 JSON 解码移入 isolate:话题列表/详情等大 JSON
     // 在主线程解码实测把 DartIsolate::HandleMessage 顶到 50~100ms,

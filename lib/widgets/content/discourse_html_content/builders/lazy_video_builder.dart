@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:app_icons/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import '../../../../services/discourse_cache_manager.dart';
 import '../../../../services/onebox_video_preview.dart';
 import '../../../../utils/link_launcher.dart';
 import '../../../../utils/shuiyuan_onebox.dart';
+import '../../../media_player/video/bilibili_video_player.dart';
 import 'iframe_builder.dart';
 import 'onebox/onebox_base.dart';
 
@@ -106,7 +108,9 @@ Widget? buildLazyVideo({
       element.querySelector('a.title-link') ?? element.querySelector('a');
   final url = (titleLink?.attributes['href'] as String?) ?? '';
 
+  final linkedVideo = provider == 'bilibili' ? oneboxVideoFor(url) : null;
   final videoAttrs = _LazyVideoAttributes(
+    linkedVideo: linkedVideo?.provider == 'bilibili' ? linkedVideo : null,
     provider: provider,
     videoId: videoId,
     title: title,
@@ -196,25 +200,35 @@ class _LazyVideoWidgetState extends ConsumerState<_LazyVideoWidget> {
               )
               .value
         : null;
-    final title = preview?.title ?? attrs.title;
+    final isBilibili = attrs.provider == 'bilibili';
+    final rawTitle = preview?.title ?? attrs.title;
+    final title = isBilibili ? _cleanBilibiliTitle(rawTitle) : rawTitle;
+    final description = isBilibili
+        ? _cleanBilibiliDescription(attrs.description)
+        : attrs.description;
+    final scheme = theme.colorScheme;
     final pic = preview?.thumbnail;
     final image = attrs.thumbnailUrl.isNotEmpty
         ? discourseImageProvider(attrs.thumbnailUrl)
         : pic == null
         ? null
+        : attrs.provider == 'bilibili'
+        ? discourseImageProvider(pic)
         : NetworkImage(pic);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          color: Colors.black,
+          color: isBilibili ? scheme.surfaceContainer : Colors.black,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (isBilibili && title.isNotEmpty)
+                _titleBar(title, themed: true),
               // 缩略图 + 播放按钮
               if (_isLoaded)
-                _buildIframe(attrs)
+                _buildPlayer(attrs)
               else
                 GestureDetector(
                   onTap: _loadEmbed,
@@ -229,21 +243,27 @@ class _LazyVideoWidgetState extends ConsumerState<_LazyVideoWidget> {
                                 fit: BoxFit.cover,
                                 errorBuilder: (context, error, stackTrace) =>
                                     Container(
-                                      color: Colors.black,
-                                      child: const Center(
+                                      color: isBilibili
+                                          ? scheme.surfaceContainerHighest
+                                          : Colors.black,
+                                      child: Center(
                                         child: Icon(
                                           Symbols.video_library_rounded,
                                           size: 48,
-                                          color: Colors.white54,
+                                          color: isBilibili
+                                              ? scheme.onSurfaceVariant
+                                              : Colors.white54,
                                         ),
                                       ),
                                     ),
                               )
-                            : const Center(
+                            : Center(
                                 child: Icon(
                                   Symbols.video_library_rounded,
                                   size: 48,
-                                  color: Colors.white54,
+                                  color: isBilibili
+                                      ? scheme.onSurfaceVariant
+                                      : Colors.white54,
                                 ),
                               ),
                       ),
@@ -252,61 +272,22 @@ class _LazyVideoWidgetState extends ConsumerState<_LazyVideoWidget> {
                         width: 60,
                         height: 42,
                         decoration: BoxDecoration(
-                          color: attrs.brandColor.withValues(alpha: 0.9),
+                          color: isBilibili
+                              ? scheme.primary
+                              : attrs.brandColor.withValues(alpha: 0.9),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Symbols.play_arrow_rounded,
-                          color: Colors.white,
+                          color: isBilibili ? scheme.onPrimary : Colors.white,
                           size: 32,
                         ),
                       ),
                     ],
                   ),
                 ),
-              // 标题栏（点击打开视频链接）
-              if (title.isNotEmpty)
-                GestureDetector(
-                  onTap: attrs.url.isNotEmpty
-                      ? () => launchContentLink(
-                          context,
-                          attrs.url,
-                          preferInApp:
-                              attrs.linkedVideo != null ||
-                              attrs.provider == 'youtube',
-                        )
-                      : null,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.5,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: attrs.url.isNotEmpty
-                                  ? theme.colorScheme.primary
-                                  : null,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (widget.clickCount != null) ...[
-                          const SizedBox(width: 8),
-                          OneboxClickCount(count: widget.clickCount!),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              if (attrs.description.isNotEmpty)
+              if (!isBilibili && title.isNotEmpty) _titleBar(title),
+              if (description.isNotEmpty)
                 Container(
                   color: theme.colorScheme.surface,
                   padding: const EdgeInsets.symmetric(
@@ -314,7 +295,12 @@ class _LazyVideoWidgetState extends ConsumerState<_LazyVideoWidget> {
                     vertical: 4,
                   ),
                   child: Text(
-                    attrs.description,
+                    description,
+                    style: isBilibili
+                        ? theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          )
+                        : null,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -326,9 +312,118 @@ class _LazyVideoWidgetState extends ConsumerState<_LazyVideoWidget> {
     );
   }
 
-  /// 阶段 2：嵌入 iframe 播放器
-  Widget _buildIframe(_LazyVideoAttributes attrs) {
-    final embedUrl = attrs.embedUrl;
+  Widget _titleBar(String title, {bool themed = false}) {
+    final attrs = widget.videoAttrs;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final linked = attrs.url.isNotEmpty;
+    return Material(
+      color: themed
+          ? scheme.surfaceContainer
+          : scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+      child: InkWell(
+        onTap: linked
+            ? () => launchContentLink(
+                context,
+                attrs.url,
+                preferInApp:
+                    attrs.linkedVideo != null || attrs.provider == 'youtube',
+              )
+            : null,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: themed ? 12 : 8,
+          ),
+          child: Row(
+            children: [
+              if (themed) ...[
+                Icon(
+                  Symbols.ondemand_video_rounded,
+                  size: 18,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: themed ? 2 : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: themed
+                      ? theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.onSurface,
+                        )
+                      : theme.textTheme.bodyMedium?.copyWith(
+                          color: linked ? scheme.primary : null,
+                        ),
+                ),
+              ),
+              if (widget.clickCount != null) ...[
+                const SizedBox(width: 8),
+                OneboxClickCount(count: widget.clickCount!),
+              ],
+              if (themed && linked) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  Symbols.open_in_new_rounded,
+                  size: 15,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _cleanBilibiliTitle(String text) => text
+      .replaceFirst(
+        RegExp(
+          r'[\s_]*[哔嗶]哩[哔嗶]哩(?:[_\s]+bilibili)?\s*$',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .trim();
+
+  static String _cleanBilibiliDescription(String text) {
+    final lines = text
+        .split(RegExp(r'[\r\n]+'))
+        .map((line) => line.trim())
+        .where(
+          (line) =>
+              line.isNotEmpty &&
+              !RegExp(
+                r'^(?:https?://|<|视频简介[：:]?$|暂无简介[。.]?$|查看全部[。.]?$)',
+                caseSensitive: false,
+              ).hasMatch(line),
+        );
+    final result = lines.join(' ').replaceAll(RegExp(r'\s+'), ' ');
+    return RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(result)
+        ? result
+        : '';
+  }
+
+  Widget _buildPlayer(_LazyVideoAttributes attrs) {
+    final video = attrs.linkedVideo;
+    if (!kIsWeb && video?.provider == 'bilibili') {
+      return BilibiliVideoPlayer(
+        key: ValueKey(video!.page),
+        page: video.page,
+        fallback: (page) => _buildIframe(
+          attrs,
+          url: oneboxVideoFor(page.toString())?.player.toString(),
+        ),
+      );
+    }
+    return _buildIframe(attrs);
+  }
+
+  /// 保留平台官方播放器作为回退。
+  Widget _buildIframe(_LazyVideoAttributes attrs, {String? url}) {
+    final embedUrl = url ?? attrs.embedUrl;
     if (embedUrl.isEmpty) return const SizedBox.shrink();
 
     // 复用 IframeWidget 渲染 WebView

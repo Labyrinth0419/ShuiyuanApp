@@ -7,11 +7,14 @@ import 'package:fluxdo_render/fluxdo_render.dart';
 import 'package:html/parser.dart' as html;
 import 'package:shuiyuanapp/l10n/app_localizations.dart';
 import 'package:shuiyuanapp/models/topic.dart';
+import 'package:shuiyuanapp/services/dynamic_content_suspension_service.dart';
+import 'package:shuiyuanapp/services/media/bilibili_playback.dart';
 import 'package:shuiyuanapp/services/onebox_video_preview.dart';
 import 'package:shuiyuanapp/utils/fluxdo_render_callbacks.dart';
 import 'package:shuiyuanapp/utils/shuiyuan_onebox.dart';
 import 'package:shuiyuanapp/widgets/content/discourse_html_content/builders/iframe_builder.dart';
 import 'package:shuiyuanapp/widgets/content/discourse_html_content/builders/onebox/onebox_base.dart';
+import 'package:shuiyuanapp/widgets/media_player/video/bilibili_video_player.dart';
 
 // 样本只保留水源 cooked 的结构，不保存真实帖文、用户资料或签名 URL。
 const wechat =
@@ -25,6 +28,7 @@ Future<void> showPost(
   WidgetTester tester,
   String cooked, {
   VideoPreview? Function(VideoPreviewKey)? lookup,
+  Future<BilibiliPlayback?> Function(Uri, CancelToken)? loadBilibili,
 }) async {
   final post = Post.fromJson({
     'id': 42,
@@ -38,6 +42,9 @@ Future<void> showPost(
       overrides: [
         oneboxVideoPreviewProvider.overrideWith(
           (ref, key) => lookup?.call(key),
+        ),
+        bilibiliPlaybackLoaderProvider.overrideWithValue(
+          loadBilibili ?? (_, _) async => null,
         ),
       ],
       child: TranslationProvider(
@@ -183,6 +190,22 @@ void main() {
     expect(find.text('s / example'), findsOneWidget);
     expect(find.byType(IframeWidget), findsNothing);
   });
+  testWidgets('B 站标题在画面上方，移除标题后缀和不可读简介', (tester) async {
+    await showPost(
+      tester,
+      bili
+          .replaceFirst('示例视频', '⚡示例视频⚡_哔哩哔哩_bilibili')
+          .replaceFirst('示例简介', 'https://www.bilibili.com/'),
+    );
+    final title = find.text('⚡示例视频⚡');
+    expect(title, findsOneWidget);
+    expect(
+      tester.getCenter(title).dy,
+      lessThan(tester.getCenter(find.byIcon(Symbols.play_arrow_rounded)).dy),
+    );
+    expect(find.text('https://www.bilibili.com/'), findsNothing);
+  });
+
   for (final entry in [
     (youtube, 'YouTube · abcd1234XYZ', 'www.youtube.com', 'start', '62'),
     (bili, '示例视频', 'player.bilibili.com', 'p', '3'),
@@ -190,17 +213,38 @@ void main() {
     testWidgets(
       '${entry.$3} 点击前不创建播放器，点击后保留原页入口',
       (tester) async {
-        // 此处验证 App 到原生 WebView 的边界；不启动真实播放器或联网。
+        // 保留 iframe Widget 供断言，但禁止测试启动平台 WebView。
+        final lease = DynamicContentSuspensionService.instance.acquire(
+          reason: 'Onebox 回归测试不创建原生 WebView',
+        );
+        addTearDown(lease.release);
         tester.view.physicalSize = const Size(720, 1000);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        await showPost(tester, entry.$1);
+        final requested = <Uri>[];
+        await showPost(
+          tester,
+          entry.$1,
+          loadBilibili: (uri, _) async {
+            requested.add(uri);
+            return null;
+          },
+        );
         expect(find.text(entry.$2), findsOneWidget);
         expect(find.byType(IframeWidget), findsNothing);
+        expect(find.byType(BilibiliVideoPlayer), findsNothing);
+        expect(requested, isEmpty);
         if (entry.$1 == bili) expect(find.text('示例简介'), findsOneWidget);
         await tester.tap(find.byIcon(Symbols.play_arrow_rounded));
         await tester.pump();
+        await tester.pump();
+        if (entry.$1 == bili) {
+          expect(find.byType(BilibiliVideoPlayer), findsOneWidget);
+          expect(requested.single.queryParameters, {'p': '3'});
+        } else {
+          expect(requested, isEmpty);
+        }
         final iframe = tester.widget<IframeWidget>(find.byType(IframeWidget));
         final url = Uri.parse(iframe.attributes.src);
         expect(url.host, entry.$3);
@@ -219,8 +263,14 @@ void main() {
         final document = html.parse(iframe.attributes.videoDocument!);
         final frame = document.querySelectorAll('iframe').single;
         expect(frame.attributes['src'], url.toString());
-        expect(frame.attributes['referrerpolicy'], 'strict-origin-when-cross-origin');
-        expect(frame.attributes['sandbox'], isNot(contains('allow-top-navigation')));
+        expect(
+          frame.attributes['referrerpolicy'],
+          'strict-origin-when-cross-origin',
+        );
+        expect(
+          frame.attributes['sandbox'],
+          isNot(contains('allow-top-navigation')),
+        );
         expect(document.querySelector('script'), isNull);
         expect(iframe.userInitiated, isTrue);
       },

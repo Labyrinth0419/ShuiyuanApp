@@ -11,11 +11,13 @@ import '../utils/link_launcher.dart';
 import '../services/deep_link_service.dart';
 import '../services/toast_service.dart';
 import '../services/app_link_service.dart';
+import '../services/network/bilibili_webview_dns.dart';
 import '../services/network/cookie/cookie_store_observer.dart';
 import '../services/network/cookie/webview_cookie_priming.dart';
 import '../services/webview_settings.dart';
 import '../services/windows_webview_environment_service.dart';
 import '../widgets/common/app_link_confirm_dialog.dart';
+import '../widgets/common/bilibili_webview_dns_gate.dart';
 import '../providers/web_bookmark_provider.dart';
 import '../providers/web_history_provider.dart';
 import '../providers/download_provider.dart';
@@ -84,11 +86,16 @@ class _WebViewPageState extends ConsumerState<WebViewPage> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final windowsWebViewEnvironment =
-        WindowsWebViewEnvironmentService.instance.environment;
+  bool get _isBilibiliPage => isBilibiliWebUrl(widget.url);
 
+  @override
+  Widget build(BuildContext context) => _isBilibiliPage
+      ? BilibiliWebViewDnsGate(
+          builder: (environment) => _buildPage(context, environment),
+        )
+      : _buildPage(context, WindowsWebViewEnvironmentService.instance.environment);
+
+  Widget _buildPage(BuildContext context, WebViewEnvironment? windowsWebViewEnvironment) {
     final theme = Theme.of(context);
     final isBookmarked = ref.watch(
       webBookmarkProvider.select(
@@ -397,6 +404,10 @@ class _WebViewPageState extends ConsumerState<WebViewPage> {
 
     final scheme = url.scheme.toLowerCase();
 
+    if (navigationAction.isForMainFrame && _openInMatchingEnvironment(url)) {
+      return NavigationActionPolicy.CANCEL;
+    }
+
     // HTTP(S) 和内部 scheme 正常加载
     if (_allowedSchemes.contains(scheme)) {
       return NavigationActionPolicy.ALLOW;
@@ -522,7 +533,20 @@ class _WebViewPageState extends ConsumerState<WebViewPage> {
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
       url = 'https://$url';
     }
-    _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+    final uri = WebUri(url);
+    if (!_openInMatchingEnvironment(uri)) {
+      _controller?.loadUrl(urlRequest: URLRequest(url: uri));
+    }
+  }
+
+  bool _openInMatchingEnvironment(Uri uri) {
+    if (!mounted || (uri.scheme != 'http' && uri.scheme != 'https')) return false;
+    final targetIsBilibili = isBilibiliWebUrl(uri.toString());
+    if (targetIsBilibili == _isBilibiliPage || (!targetIsBilibili && !io.Platform.isWindows)) {
+      return false;
+    }
+    WebViewPage.open(context, uri.toString());
+    return true;
   }
 
   void _toggleBookmark() {
